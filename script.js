@@ -1,4 +1,11 @@
 let selected = null;
+let selectedCards = [];
+let playerBingoCards = [];
+let drawnNumbers = [];
+let drawInterval = null;
+let selectionTimeLeft = 60;
+let selectionInterval = null;
+let cardsConfirmed = false;
 
 let mainWallet = Number(localStorage.getItem("sbMainWallet"));
 let playWallet = Number(localStorage.getItem("sbPlayWallet"));
@@ -105,8 +112,23 @@ function showMenu() {
 
 function showGame() {
     showPage("game");
-}
 
+    selectedCards = [];
+    playerBingoCards = [];
+    drawnNumbers = [];
+    cardsConfirmed = false;
+
+    document.getElementById("bingoCards").innerHTML = "";
+    document.getElementById("cardSelection").style.display = "block";
+    document.getElementById("selectedCount").textContent = "Selected: 0 / 2";
+    document.getElementById("result").textContent = "Choose your Cartela";
+
+    document.querySelectorAll("#cardChoices button").forEach(btn => {
+        btn.classList.remove("selected");
+    });
+
+    startCardSelectionTimer();
+}
 function showRegister() {
     showPage("register");
 }
@@ -178,25 +200,35 @@ function showHistory() {
     showPage("history");
 }
 
-const grid = document.getElementById("numbers");
+const cardChoices = document.getElementById("cardChoices");
 
 for (let i = 1; i <= 600; i++) {
     const btn = document.createElement("button");
+
     btn.textContent = i;
     btn.className = "number";
 
     btn.onclick = function () {
-        selected = i;
+        if (selectedCards.includes(i)) {
+            selectedCards = selectedCards.filter(n => n !== i);
+            btn.classList.remove("selected");
+        } else {
+            if (selectedCards.length >= 2) {
+                alert("You can select only 2 cards!");
+                return;
+            }
 
-        document.querySelectorAll(".number").forEach(n => {
-            n.classList.remove("selected");
-        });
+            selectedCards.push(i);
+            btn.classList.add("selected");
+        }
 
-        btn.classList.add("selected");
+        document.getElementById("selectedCount").textContent =
+            "Selected: " + selectedCards.length + " / 2";
     };
 
-    grid.appendChild(btn);
+    cardChoices.appendChild(btn);
 }
+const stakeInput = document.getElementById("stakeInput");
 
 const stakeInput = document.getElementById("stakeInput");
 
@@ -229,43 +261,322 @@ function playGame() {
 
     const winningNumber = Math.floor(Math.random() * 600) + 1;
 
+    let transactionDetails = "";
+
     if (selected === winningNumber) {
         const prize = stake * 5;
         mainWallet += prize;
+
+        transactionDetails =
+            "Stake: " + stake +
+            " points | WON! Prize: " + prize + " points";
 
         document.getElementById("result").textContent =
             "Congratulations! You won " + prize +
             "! Number: " + winningNumber;
     } else {
+        transactionDetails =
+            "Stake: " + stake +
+            " points | LOST | Number drawn: " + winningNumber;
+
         document.getElementById("result").textContent =
             "Number drawn: " + winningNumber +
             ". Your number: " + selected;
-            addTransaction(
-        "GAME",
-        "Stake: " + stake +
-        " points | " +
-        (selected === winningNumber
-            ? "WON! Prize: " + (stake * 5) + " points"
-            : "LOST | Number drawn: " + winningNumber)
-    );
     }
+
+    addTransaction("GAME", transactionDetails);
 
     document.getElementById("main").textContent = mainWallet;
     document.getElementById("play").textContent = playWallet;
+
     saveWallets();
+
     document.getElementById("accountPlay").textContent = playWallet;
+    document.getElementById("accountMain").textContent = mainWallet;
 }
-const params = new URLSearchParams(window.location.search);
+function startCardSelectionTimer() {
+    clearInterval(selectionInterval); 
 
-if (params.get("page") === "game") {
-    showGame();
-} else {
-    const savedName = localStorage.getItem("sbName");
-    const savedPhone = localStorage.getItem("sbPhone");
+    selectionTimeLeft = 60;
+    cardsConfirmed = false;
 
-    if (savedName && savedPhone) {
-        showMenu();
-    } else {
-        showRegister();
+    document.getElementById("selectionTimer").textContent = 60;
+
+    selectionInterval = setInterval(function () {
+        if (cardsConfirmed) {
+            clearInterval(selectionInterval);
+            return;
+        }
+
+        selectionTimeLeft--;
+
+        document.getElementById("selectionTimer").textContent =
+            selectionTimeLeft;
+
+        if (selectionTimeLeft <= 0) {
+            clearInterval(selectionInterval);
+
+            if (selectedCards.length > 0) {
+                confirmCards();
+            } else {
+                document.getElementById("result").textContent =
+                    "No cards selected. Please return to the menu.";
+            }
+        }
+    }, 1000);
+}
+
+function generateBingoCard(cardIndex) {
+    const ranges = [
+        [1, 15],
+        [16, 30],
+        [31, 45],
+        [46, 60],
+        [61, 75]
+    ];
+
+    const columns = ranges.map(range => {
+        let numbers = [];
+
+        while (numbers.length < 5) {
+            let n = Math.floor(
+                Math.random() * (range[1] - range[0] + 1)
+            ) + range[0];
+
+            if (!numbers.includes(n)) {
+                numbers.push(n);
+            }
+        }
+
+        return numbers;
+    });
+
+    playerBingoCards.push(columns);
+
+    let html = <div class="bingo-grid" data-card="${cardIndex}">;
+
+    ["B", "I", "N", "G", "O"].forEach(letter => {
+        html += <div>${letter}</div>;
+    });
+
+    for (let row = 0; row < 5; row++) {
+        for (let col = 0; col < 5; col++) {
+            if (row === 2 && col === 2) {
+                html += <div class="free-cell">FREE</div>;
+            } else {
+                html += <div class="bingo-cell" data-number="${columns[col][row]}">${columns[col][row]}</div>;
+            }
+        }
     }
+
+    html += </div>;
+    return html;
+}
+
+function confirmCards() {
+    if (cardsConfirmed) return;
+
+    if (selectedCards.length === 0) {
+        alert("Please select at least one card!");
+        return;
+    }
+
+    cardsConfirmed = true;
+    clearInterval(selectionInterval);
+
+    playerBingoCards = [];
+
+    const cardBox = document.getElementById("bingoCards");
+    cardBox.innerHTML = "";
+
+    selectedCards.forEach(cardNumber => {
+        const card = document.createElement("div");
+        card.className = "bingo-card";
+
+        const cardIndex = playerBingoCards.length;
+
+        card.innerHTML =
+            "<h3>Cartela No: " + cardNumber + "</h3>" +
+            generateBingoCard(cardIndex);
+
+        cardBox.appendChild(card);
+    });
+
+    document.getElementById("cardSelection").style.display = "none";
+
+    document.getElementById("result").textContent =
+        "Bingo game starting...";
+
+    startBingoDraw();
+}
+function buildNumberBoard() {
+    const board = document.getElementById("numberBoard");
+    board.innerHTML = "";
+
+    const letters = ["B", "I", "N", "G", "O"];
+
+    letters.forEach((letter, col) => {
+        const column = document.createElement("div");
+        column.className = "bingo-number-column";
+
+        const heading = document.createElement("h3");
+        heading.textContent = letter;
+        column.appendChild(heading);
+
+        for (let n = col * 15 + 1; n <= (col + 1) * 15; n++) {
+            const cell = document.createElement("div");
+            cell.id = "number-" + n;
+            cell.textContent = n;
+            cell.className = "bingo-number";
+            column.appendChild(cell);
+        }
+
+        board.appendChild(column);
+    });
+}
+
+buildNumberBoard();
+function drawBingoNumber() {
+    if (drawnNumbers.length >= 75) {
+        clearInterval(drawInterval);
+        return;
+    }
+
+    const remaining = [];
+
+    for (let n = 1; n <= 75; n++) {
+        if (!drawnNumbers.includes(n)) {
+            remaining.push(n);
+        }
+    }
+
+    const index = Math.floor(Math.random() * remaining.length);
+    const number = remaining[index];
+
+    drawnNumbers.push(number);
+
+    const letter = ["B", "I", "N", "G", "O"][
+        Math.floor((number - 1) / 15)
+    ];
+
+    document.getElementById("currentNumber").textContent =
+        letter + "-" + number;
+
+    const boardCell = document.getElementById("number-" + number);
+    if (boardCell) {
+        boardCell.classList.add("called");
+    }
+
+    document.getElementById("calledCount").textContent =
+        drawnNumbers.length;
+
+    document.getElementById("recentNumbers").textContent =
+        drawnNumbers.slice(-5).reverse().join(" | ");
+
+    document.querySelectorAll(".bingo-cell").forEach(cell => {
+        if (Number(cell.dataset.number) === number) {
+            cell.classList.add("called");
+        }
+    });
+
+    if (checkBingoWinner()) {
+        return;
+    }
+}
+function checkBingoWinner() {
+    for (let cardIndex = 0; cardIndex < playerBingoCards.length; cardIndex++) {
+        const columns = playerBingoCards[cardIndex];
+
+        const marked = (row, col) => {
+            if (row === 2 && col === 2) return true;
+
+            return drawnNumbers.includes(columns[col][row]);
+        };
+
+        let won = false;
+
+        // Horizontal lines
+        for (let row = 0; row < 5; row++) {
+            if ([0, 1, 2, 3, 4].every(col => marked(row, col))) {
+                won = true;
+            }
+        }
+
+        // Vertical lines
+        for (let col = 0; col < 5; col++) {
+            if ([0, 1, 2, 3, 4].every(row => marked(row, col))) {
+                won = true;
+            }
+        }
+
+        // Diagonal lines
+        if ([0, 1, 2, 3, 4].every(i => marked(i, i))) {
+            won = true;
+        }
+
+        if ([0, 1, 2, 3, 4].every(i => marked(i, 4 - i))) {
+            won = true;
+        }
+
+        // Four corners
+        if (
+            marked(0, 0) &&
+            marked(0, 4) &&
+            marked(4, 0) &&
+            marked(4, 4)
+        ) {
+            won = true;
+        }
+
+        if (won) {
+            clearInterval(drawInterval);
+
+            document.getElementById("result").textContent =
+                "🎉 BINGO! You won with Cartela " + selectedCards[cardIndex];
+
+            return true;
+        }
+    }
+
+    return false;
+}
+
+function startBingoDraw() {
+    clearInterval(drawInterval);
+
+    drawnNumbers = [];
+
+    document.getElementById("currentNumber").textContent = "---";
+    document.getElementById("calledCount").textContent = "0";
+    document.getElementById("recentNumbers").textContent = "";
+
+    document.querySelectorAll(".bingo-number").forEach(cell => {
+        cell.classList.remove("called");
+    });
+
+    document.querySelectorAll(".bingo-cell").forEach(cell => {
+        cell.classList.remove("called");
+    });
+
+    document.getElementById("result").textContent =
+        "Get ready! First number in 4 seconds...";
+
+    setTimeout(function () {
+        drawBingoNumber();
+
+        if (drawnNumbers.length < 75 &&
+            !document.getElementById("result").textContent.includes("You won")) {
+
+            drawInterval = setInterval(function () {
+                drawBingoNumber();
+
+                if (
+                    document.getElementById("result").textContent.includes("You won") ||
+                    drawnNumbers.length >= 75
+                ) {
+                    clearInterval(drawInterval);
+                }
+            }, 4000);
+        }
+    }, 4000);
 }

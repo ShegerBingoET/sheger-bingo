@@ -220,3 +220,94 @@ input {
     color: #ffd45a;
     font-weight: bold;
 }
+/* SHEGER BINGO CARD DESIGN */
+
+#cardChoices {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    gap: 5px;
+    margin: 15px 0;
+}
+
+#cardChoices button {
+    background: #30245f;
+    color: #ffffff;
+    border: 1px solid #d9ac43;
+    border-radius: 6px;
+    padding: 9px 2px;
+    font-weight: bold;
+}
+
+#cardChoices button.selected {
+    background: #d9ac43;
+    color: #171936;
+}
+
+.bingo-card {
+    background: #30245f;
+    border: 2px solid #d9ac43;
+    border-radius: 12px;
+    padding: 10px;
+    margin: 15px auto;
+    max-width: 380px;
+}
+
+.bingo-card h3 {
+    color: #f5cb58;
+}
+
+.bingo-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 4px;
+}
+
+.bingo-grid div {
+    background: #f5f0df;
+    color: #171936;
+    padding: 12px 2px;
+    border-radius: 5px;
+    font-weight: bold;
+    font-size: 17px;
+}
+
+.bingo-grid div:nth-child(-n+5) {
+    background: #d9ac43;
+    color: #171936;
+}
+
+.bingo-grid .free-cell {
+    background: #d9ac43;
+    color: #171936;
+    font-size: 13px;
+}
+
+#selectionTimer {
+    color: #f5cb58;
+    font-size: 38px;
+}
+/* BINGO NUMBER MARKING */
+
+.bingo-cell {
+    background: #f5f0df;
+    color: #171936;
+    padding: 12px 2px;
+    border-radius: 5px;
+    font-weight: bold;
+    font-size: 17px;
+    transition: 0.3s;
+}
+
+.bingo-cell.called {
+    background: #18a86b;
+    color: #ffffff;
+    border: 2px solid #f5cb58;
+    transform: scale(1.05);
+    box-shadow: 0 0 8px #18a86b;
+}
+
+.bingo-number.called {
+    background: #18a86b;
+    color: white;
+    border: 1px solid #f5cb58;
+}

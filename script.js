@@ -101,8 +101,11 @@ const pages = ["menu", "register", "account", "balance", "history", "game"];
 
 function showPage(pageId) {
     pages.forEach(id => {
-        document.getElementById(id).style.display =
-            id === pageId ? "block" : "none";
+        const page = document.getElementById(id);
+
+        if (page) {
+            page.style.display = id === pageId ? "block" : "none";
+        }
     });
 }
 

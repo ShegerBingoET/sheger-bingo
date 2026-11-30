@@ -97,7 +97,15 @@ function transferToPlay() {
     alert("Transfer successful!");
 }
 
-const pages = ["menu", "register", "account", "balance", "history", "game"];
+const pages = [
+    "menu",
+    "register",
+    "account",
+    "balance",
+    "history",
+    "game",
+    "bingoPlay"
+];
 
 function showPage(pageId) {
     pages.forEach(id => {

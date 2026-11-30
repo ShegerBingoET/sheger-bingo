@@ -116,6 +116,8 @@
 
     <button onclick="showMenu()">⬅ BACK TO MENU</button>
 
+    <h2>🎱 SHEGER BINGO</h2>
+
     <section class="wallets">
         <div>Main Wallet: <span id="main">1000</span></div>
         <div>Play Wallet: <span id="play">100</span></div>
@@ -127,18 +129,59 @@
             Transfer Amount:
             <input type="number" id="transferAmount" value="10" min="1">
         </div>
-
-        <button onclick="transferToPlay()">
-            TRANSFER TO PLAY
-        </button>
+        <button onclick="transferToPlay()">TRANSFER TO PLAY</button>
     </section>
 
-    <h2>Choose Your Number (1–600)</h2>
-    <div id="numbers"></div>
+    <div class="game-info">
+        <div>Game ID: <span id="gameId">---</span></div>
+        <div>Players: <span id="players">1</span></div>
+        <div>Bet: <span id="bet">10</span></div>
+        <div>Called: <span id="calledCount">0</span></div>
+    </div>
 
-    <h2 id="result">Choose a number to play</h2>
+    <div class="bingo-layout">
 
-    <button onclick="playGame()">START GAME</button>
+        <div>
+            <h3>NUMBER BOARD (1–75)</h3>
+            <div id="numberBoard"></div>
+        </div>
+
+        <div>
+            <h3>LAST NUMBER</h3>
+            <h1 id="currentNumber">---</h1>
+            <div id="recentNumbers"></div>
+        </div>
+
+    </div>
+
+    <section id="cardSelection">
+    <h3>🎟️ CHOOSE YOUR CARTELA</h3>
+
+    <p>Select 1 or 2 cards (1–600)</p>
+
+    <h2>TIME LEFT</h2>
+    <h1 id="selectionTimer">60</h1>
+
+    <p id="selectedCount">Selected: 0 / 2</p>
+
+    <div id="cardChoices"></div>
+
+    <button id="confirmCards" onclick="confirmCards()">
+        CONFIRM CARDS
+    </button>
+</section>
+
+<h3>MY BINGO CARDS</h3>
+<div id="bingoCards"></div>
+
+    <h3 id="result">Waiting for game...</h3>
+
+    <button onclick="showMenu()">LEAVE GAME</button>
+    <button onclick="refreshGame()">REFRESH</button>
+    <button onclick="toggleAutomatic()" id="autoButton">
+        AUTOMATIC: OFF
+    </button>
+
 </section>
 
 <script src="script.js"></script>

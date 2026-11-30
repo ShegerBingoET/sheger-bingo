@@ -241,11 +241,7 @@ for (let i = 1; i <= 600; i++) {
         "Selected: " + selectedCards.length + " / 2";
 };
 
-        document.getElementById("selectedCount").textContent =
-            "Selected: " + selectedCards.length + " / 2";
-    };
-
-    cardChoices.appendChild(btn);
+cardChoices.appendChild(btn);
 }
 
 const stakeInput = document.getElementById("stakeInput");

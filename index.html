@@ -24,11 +24,10 @@
 
     <div class="menu-grid">
 
-        <button class="menu-btn" onclick="alert('PLAY BUTTON PRESSED!')">
+        <button class="menu-btn" onclick="try { showGame(); } catch(e) { alert('ERROR: ' + e.message); }">
     🎮
     <span>PLAY BINGO</span>
 </button>
-
         <button class="menu-btn" onclick="showAccountInfo()">
             👤
             <span>MY ACCOUNT</span>

@@ -49,10 +49,10 @@
             <span>REGISTER</span>
         </button>
 
-        <button class="menu-btn" onclick="alert('Choose a number from 1 to 600!')">
-            📖
-            <span>INSTRUCTION</span>
-        </button>
+        <button class="menu-btn" onclick="try { showGame(); } catch(e) { alert('ERROR: ' + e.message); }">
+    🎮
+    <span>PLAY BINGO</span>
+</button>
 
     </div>
 

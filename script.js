@@ -220,18 +220,26 @@ for (let i = 1; i <= 600; i++) {
     btn.className = "number";
 
     btn.onclick = function () {
-        if (selectedCards.includes(i)) {
-            selectedCards = selectedCards.filter(n => n !== i);
-            btn.classList.remove("selected");
-        } else {
-            if (selectedCards.length >= 2) {
-                alert("You can select only 2 cards!");
-                return;
-            }
+    if (cardsConfirmed || selectionTimeLeft <= 0) {
+        return;
+    }
 
-            selectedCards.push(i);
-            btn.classList.add("selected");
+    if (selectedCards.includes(i)) {
+        selectedCards = selectedCards.filter(n => n !== i);
+        btn.classList.remove("selected");
+    } else {
+        if (selectedCards.length >= 2) {
+            alert("You can select only 2 cards!");
+            return;
         }
+
+        selectedCards.push(i);
+        btn.classList.add("selected");
+    }
+
+    document.getElementById("selectedCount").textContent =
+        "Selected: " + selectedCards.length + " / 2";
+};
 
         document.getElementById("selectedCount").textContent =
             "Selected: " + selectedCards.length + " / 2";
@@ -378,7 +386,8 @@ function confirmCards() {
     if (cardsConfirmed) return;
 
     if (selectedCards.length === 0) {
-        alert("Please select at least one card!");
+        document.getElementById("result").textContent =
+            "No cards selected!";
         return;
     }
 
@@ -403,7 +412,7 @@ function confirmCards() {
         cardBox.appendChild(card);
     });
 
-    document.getElementById("cardSelection").style.display = "none";
+    showPage("bingoPlay");
 
     document.getElementById("result").textContent =
         "Bingo game starting...";

@@ -329,50 +329,41 @@ function startCardSelectionTimer() {
 }
 
 function generateBingoCard(cardIndex) {
-    const ranges = [
-        [1, 15],
-        [16, 30],
-        [31, 45],
-        [46, 60],
-        [61, 75]
-    ];
-
-    const columns = ranges.map(range => {
-        let numbers = [];
-
-        while (numbers.length < 5) {
-            let n = Math.floor(
-                Math.random() * (range[1] - range[0] + 1)
-            ) + range[0];
-
-            if (!numbers.includes(n)) {
-                numbers.push(n);
-            }
-        }
-
-        return numbers;
-    });
-
-    playerBingoCards.push(columns);
-
-    let html = <div class="bingo-grid" data-card="${cardIndex}">;
-
-    ["B", "I", "N", "G", "O"].forEach(letter => {
-        html += <div>${letter}</div>;
-    });
-
-    for (let row = 0; row < 5; row++) {
-        for (let col = 0; col < 5; col++) {
-            if (row === 2 && col === 2) {
-                html += <div class="free-cell">FREE</div>;
-            } else {
-                html += <div class="bingo-cell" data-number="${columns[col][row]}">${columns[col][row]}</div>;
-            }
-        }
-    }
-
-    html += </div>;
-    return html;
+const ranges = [
+[1, 15],
+[16, 30],
+[31, 45],
+[46, 60],
+[61, 75]
+];
+const columns = ranges.map(range => {
+let numbers = [];
+while (numbers.length < 5) {
+let n = Math.floor(
+Math.random() * (range[1] - range[0] + 1)
+) + range[0];
+if (!numbers.includes(n)) {
+numbers.push(n);
+}
+}
+return numbers;
+});
+playerBingoCards.push(columns);
+let html = `<div class="bingo-grid" data-card="${cardIndex}">`;
+["B", "I", "N", "G", "O"].forEach(letter => {
+html += `<div>${letter}</div>`;
+});
+for (let row = 0; row < 5; row++) {
+for (let col = 0; col < 5; col++) {
+if (row === 2 && col === 2) {
+html += `<div class="free-cell">FREE</div>`;
+} else {
+html += `<div class="bingo-cell" data-number="${columns[col][row]}">${columns[col][row]}</div>`;
+}
+}
+}
+html += `</div>`;
+return html;
 }
 
 function confirmCards() {

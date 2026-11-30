@@ -228,7 +228,6 @@ for (let i = 1; i <= 600; i++) {
 
     cardChoices.appendChild(btn);
 }
-const stakeInput = document.getElementById("stakeInput");
 
 const stakeInput = document.getElementById("stakeInput");
 

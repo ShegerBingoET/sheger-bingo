@@ -1,231 +1,446 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Sheger Bingo</title>
-    <link rel="stylesheet" href="style.css">
-</head>
-<body>
+* {
+    box-sizing: border-box;
+}
 
-<header>
-    <h1>🎱 SHEGER BINGO</h1>
-    <p>Welcome to Sheger Bingo!</p>
-</header>
+body {
+    background: #17152E;
+    color: white;
+    font-family: Arial, sans-serif;
+    text-align: center;
+    margin: 0;
+    padding: 8px;
+}
 
-<!-- MAIN MENU -->
-<section id="menu" class="home-menu">
+header {
+    background: #302B50;
+    padding: 10px;
+    border-radius: 12px;
+    margin-bottom: 8px;
+}
 
-    <header class="home-header">
-        <h1>🎱 SHEGER BINGO</h1>
-        <p>Welcome to Sheger Bingo!</p>
-        <span>⭐ GOOD LUCK! ⭐</span>
-    </header>
+header h1 {
+    color: #F5C95B;
+    font-size: 22px;
+    margin: 4px;
+}
 
-    <div class="menu-grid">
+h2 {
+    color: #F5C95B;
+    font-size: 15px;
+    margin: 9px 0;
+}
 
-        <button class="menu-btn" onclick="try { showGame(); } catch(e) { alert('ERROR: ' + e.message); }">
-    🎮
-    <span>PLAY BINGO</span>
-</button>
-        <button class="menu-btn" onclick="showAccountInfo()">
-            👤
-            <span>MY ACCOUNT</span>
-        </button>
+.wallets {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: nowrap;
+    gap: 5px;
+    margin: 9px 0;
+}
 
-        <button class="menu-btn" onclick="showBalance()">
-    💰
-    <span>BALANCE</span>
-</button>
+.wallets div {
+    background: #302B50;
+    padding: 7px 3px;
+    border: 1px solid #66558C;
+    border-radius: 8px;
+    flex: 1;
+    min-width: 0;
+    font-size: 11px;
+}
 
-        <button class="menu-btn" onclick="showHistory()">
-            📜
-            <span>HISTORY</span>
-        </button>
+.wallets span {
+    color: #F5C95B;
+    font-weight: bold;
+}
 
-        <button class="menu-btn" onclick="showRegister()">
-            📝
-            <span>REGISTER</span>
-        </button>
-       <button class="menu-btn" onclick="showInstruction()">
-    📖
-    <span>INSTRUCTION</span>
-</button>
-    </div>
+#numbers {
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 4px;
+    margin: 8px 0;
+}
 
-    <footer class="home-footer">
-        <p>⭐ Enjoy Playing Sheger Bingo ⭐</p>
-    </footer>
+.number {
+    background: #494268;
+    color: white;
+    padding: 6px 0;
+    border-radius: 6px;
+    font-weight: bold;
+    font-size: 14px;
+    cursor: pointer;
+    border: 1px solid #66558C;
+    min-width: 0;
+    min-height: 27px;
+}
 
-</section>
+.number.selected {
+    background: #D6A936;
+    color: #17152E;
+    outline: 2px solid white;
+}
 
-<!-- REGISTER PAGE -->
-<section id="register" style="display:none;">
-    <h2>📝 REGISTER</h2>
+button {
+    background: #D6A936;
+    color: #211A30;
+    border: none;
+    padding: 10px 15px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: bold;
+    cursor: pointer;
+}
 
-    <p>Your Name:</p>
-    <input type="text" id="regName" placeholder="Enter your name">
+button:active {
+    transform: scale(0.96);
+}
 
-    <p>Phone Number:</p>
-    <input type="tel" id="regPhone" placeholder="Enter phone number">
+#game > button:first-child {
+    background: #494268;
+    color: white;
+    padding: 7px 12px;
+    font-size: 12px;
+}
 
-    <br><br>
-    <button onclick="registerAccount()">REGISTER</button>
-    <button onclick="showMenu()">BACK</button>
-</section>
+#game > button:last-of-type {
+    background: #D6A936;
+    width: 100%;
+    margin: 5px 0;
+}
 
-<!-- ACCOUNT INFO PAGE -->
-<section id="account" style="display:none;">
-    <h2>👤 ACCOUNT INFO</h2>
+#result {
+    color: #F5C95B;
+    margin: 8px 0;
+    font-size: 13px;
+}
 
-    <p>Name: <span id="accountName">-</span></p>
-    <p>Phone: <span id="accountPhone">-</span></p>
+input {
+    padding: 6px;
+    border-radius: 6px;
+    border: none;
+    width: 65px;
+    font-size: 13px;
+}
 
-    <h3>ACCOUNT CODE</h3>
-    <p id="accountCode">-</p>
-    <button onclick="copyCode()">COPY CODE</button>
+@media (max-width: 400px) {
+    body {
+        padding: 5px;
+    }
 
-    <br><br>
-    <button onclick="showMenu()">⬅ BACK TO MENU</button>
-</section>
+    #numbers {
+        grid-template-columns: repeat(8, minmax(0, 1fr));
+        gap: 3px;
+    }
 
-<section id="balance" style="display:none;">
-    <h2>💰 BALANCE</h2>
+    .number {
+        padding: 5px 0;
+        font-size: 13px;
+        min-height: 25px;
+    }
 
-    <p>Main Wallet: <span id="balanceMain">1000</span></p>
-    <p>Play Wallet: <span id="balancePlay">100</span></p>
-    <p>Coin: <span id="balanceCoin">0</span></p>
+    .wallets div {
+        font-size: 10px;
+        padding: 6px 2px;
+    }
+}
+#numbers {
+    display: grid !important;
+    grid-template-columns: repeat(8, minmax(0, 1fr)) !important;
+    gap: 5px !important;
+}
+/* SHEGER BINGO NEW HOME MENU */
 
-    <button onclick="showMenu()">⬅ BACK TO MENU</button>
-</section>
+.home-menu {
+    padding: 12px;
+}
 
-<section id="history" style="display:none;">
-    <h2>📜 TRANSACTION HISTORY</h2>
+.home-header {
+    background: linear-gradient(135deg, #30245f, #171936);
+    border: 2px solid #d6ad45;
+    border-radius: 18px;
+    padding: 22px 10px;
+    margin-bottom: 22px;
+}
 
-    <div id="transactionHistory">
-        <p>No transactions yet.</p>
-    </div>
+.home-header h1 {
+    color: #ffd45a;
+    font-size: 25px;
+    margin: 5px 0 10px;
+}
 
-    <button onclick="showMenu()">⬅ BACK TO MENU</button>
-    </section>
+.home-header p {
+    color: white;
+    font-size: 16px;
+}
 
+.home-header span {
+    color: #ffd45a;
+    font-weight: bold;
+    font-size: 14px;
+}
 
-<!-- INSTRUCTION PAGE -->
-<section id="instruction" style="display:none;">
-    <h2>📖 SHEGER BINGO INSTRUCTION</h2>
+.menu-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 13px;
+}
 
-    <p>1. Choose 1 or 2 Cartela numbers (1–600).</p>
-    <p>2. You have 60 seconds to select your Cartela.</p>
-    <p>3. After selection closes, Bingo starts automatically.</p>
-    <p>4. Bingo numbers are drawn from 1 to 75.</p>
-    <p>5. Match the called numbers on your Cartela.</p>
-    <p>6. Complete a line or four corners to win.</p>
+.menu-btn {
+    background: linear-gradient(145deg, #453477, #30245f);
+    color: #ffd45a;
+    border: 2px solid #d6ad45;
+    border-radius: 16px;
+    min-height: 105px;
+    padding: 15px 5px;
+    font-size: 30px;
+    font-weight: bold;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 9px;
+    cursor: pointer;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+}
 
-    <button onclick="showMenu()">⬅ BACK TO MENU</button>
-</section>
-<!-- GAME PAGE -->
-<!-- CARD SELECTION PAGE -->
-<section id="game" style="display:none;">
+.menu-btn span {
+    font-size: 13px;
+    color: white;
+}
 
-    <button onclick="showMenu()">⬅ BACK TO MENU</button>
+.menu-btn:active {
+    transform: scale(0.96);
+    background: #59448d;
+}
 
-    <h2>🎱 SHEGER BINGO</h2>
+.home-footer {
+    background: #30245f;
+    border-radius: 12px;
+    margin-top: 22px;
+    padding: 10px;
+    color: #ffd45a;
+    font-weight: bold;
+}
+/* SHEGER BINGO CARD DESIGN */
 
-    <section id="cardSelection">
-        <h3>🎟️ CHOOSE YOUR CARTELA</h3>
+#cardChoices {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    gap: 5px;
+    margin: 15px 0;
+}
 
-        <p>Select 1 or 2 cards (1–600)</p>
+#cardChoices button {
+    background: #30245f;
+    color: #ffffff;
+    border: 1px solid #d9ac43;
+    border-radius: 6px;
+    padding: 9px 2px;
+    font-weight: bold;
+}
 
-        <h2>TIME LEFT</h2>
-        <h1 id="selectionTimer">60</h1>
+#cardChoices button.selected {
+    background: #d9ac43;
+    color: #171936;
+}
 
-        <p id="selectedCount">Selected: 0 / 2</p>
+.bingo-card {
+    background: #30245f;
+    border: 2px solid #d9ac43;
+    border-radius: 12px;
+    padding: 10px;
+    margin: 15px auto;
+    max-width: 380px;
+}
 
-        <div id="cardChoices"></div>
-        <div id="selectedCardPreview"></div>
-    </section>
+.bingo-card h3 {
+    color: #f5cb58;
+}
 
-</section>
+.bingo-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 4px;
+}
 
+.bingo-grid div {
+    background: #f5f0df;
+    color: #171936;
+    padding: 12px 2px;
+    border-radius: 5px;
+    font-weight: bold;
+    font-size: 17px;
+}
 
-<!-- BINGO PLAY PAGE -->
-<section id="bingoPlay" style="display:none;">
+.bingo-grid div:nth-child(-n+5) {
+    background: #d9ac43;
+    color: #171936;
+}
 
-    <button onclick="showMenu()">⬅ BACK TO MENU</button>
+.bingo-grid .free-cell {
+    background: #d9ac43;
+    color: #171936;
+    font-size: 13px;
+}
 
-    <h2>🎱 SHEGER BINGO</h2>
+#selectionTimer {
+    color: #f5cb58;
+    font-size: 38px;
+}
+/* BINGO NUMBER MARKING */
 
-    <section class="wallets">
-        <div>Main Wallet: <span id="main">1000</span></div>
-        <div>Play Wallet: <span id="play">100</span></div>
+.bingo-cell {
+    background: #f5f0df;
+    color: #171936;
+    padding: 12px 2px;
+    border-radius: 5px;
+    font-weight: bold;
+    font-size: 17px;
+    transition: 0.3s;
+}
 
-        <div>
-            Stake:
-            <input type="number" id="stakeInput" value="10" min="1">
-        </div>
+.bingo-cell.called {
+    background: #18a86b;
+    color: #ffffff;
+    border: 2px solid #f5cb58;
+    transform: scale(1.05);
+    box-shadow: 0 0 8px #18a86b;
+}
 
-        <div>
-            Transfer Amount:
-            <input type="number" id="transferAmount" value="10" min="1">
-        </div>
+.bingo-number.called {
+    background: #18a86b;
+    color: white;
+    border: 1px solid #f5cb58;
+}
+/* SELECTED BINGO CARDS */
+#selectedCardPreview {
+    display: flex;
+    flex-wrap: nowrap;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    margin-top: 12px;
+}
 
-        <button onclick="transferToPlay()">TRANSFER TO PLAY</button>
-    </section>
+#selectedCardPreview .bingo-card {
+    flex: 1;
+    min-width: 0;
+    padding: 5px;
+    overflow: hidden;
+}
 
-    <div class="game-info">
-        <div>Game ID: <span id="gameId">---</span></div>
-        <div>Players: <span id="players">1</span></div>
-        <div>Bet: <span id="bet">10</span></div>
-        <div>Called: <span id="calledCount">0</span></div>
-    </div>
+#selectedCardPreview .bingo-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 2px;
+}
 
-    <div class="bingo-layout">
+#selectedCardPreview .bingo-grid div {
+    min-width: 0;
+    font-size: 10px;
+    padding: 3px 0;
+    text-align: center;
+}
+/* SHEGER BINGO NUMBER BOARD */
+#numberBoard {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 5px;
+    width: 100%;
+}
 
-    <!-- LEFT: NUMBER BOARD -->
-    <div class="number-panel">
-        <h3>NUMBER BOARD (1–75)</h3>
-        <div id="numberBoard"></div>
-    </div>
+.bingo-number-column {
+    display: grid;
+    grid-template-rows: 30px repeat(15, 30px);
+    gap: 3px;
+}
 
-    <!-- RIGHT: LAST NUMBER AND CARDS -->
-    <div class="game-side">
+.bingo-number-column h3 {
+    color: #f5cb58;
+    margin: 0;
+    text-align: center;
+}
 
-        <div class="last-number-panel">
-            <h3>LAST NUMBER</h3>
-            <h1 id="currentNumber">---</h1>
-            <div id="recentNumbers"></div>
-        </div>
+.bingo-number {
+    background: #30245f;
+    color: white;
+    border: 1px solid #f5cb58;
+    border-radius: 4px;
+    text-align: center;
+    padding: 5px 0;
+    font-size: 12px;
+}
 
-        <h3>MY BINGO CARDS</h3>
-        <div id="bingoCards"></div>
+.bingo-number.called {
+    background: #18a86b;
+    color: white;
+}
+/* SHEGER BINGO SIDE-BY-SIDE LAYOUT */
+.bingo-layout {
+    display: grid;
+    grid-template-columns: 48% 52%;
+    gap: 6px;
+    align-items: start;
+    width: 100%;
+}
 
-    </div>
+.number-panel {
+    min-width: 0;
+}
 
-</div>
+.game-side {
+    min-width: 0;
+}
 
-    <button onclick="showMenu()">LEAVE GAME</button>
-    <button onclick="refreshGame()">REFRESH</button>
+#numberBoard {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 3px;
+}
 
-    <button onclick="toggleAutomatic()" id="autoButton">
-        AUTOMATIC: OFF
-    </button>
+.bingo-number-column {
+    display: grid;
+    grid-template-rows: 28px repeat(15, 28px);
+    gap: 3px;
+}
 
-</section>
+.bingo-number-column h3 {
+    text-align: center;
+    font-size: 12px;
+}
 
-<h3>MY BINGO CARDS</h3>
-<div id="bingoCards"></div>
+.bingo-number {
+    font-size: 11px;
+    padding: 4px 0;
+}
 
-    <h3 id="result">Waiting for game...</h3>
+.last-number-panel {
+    background: #30245f;
+    border-radius: 8px;
+    padding: 8px 3px;
+    text-align: center;
+    margin-bottom: 10px;
+}
 
-    <button onclick="showMenu()">LEAVE GAME</button>
-    <button onclick="refreshGame()">REFRESH</button>
-    <button onclick="toggleAutomatic()" id="autoButton">
-        AUTOMATIC: OFF
-    </button>
+.last-number-panel h1 {
+    color: #f5cb58;
+    font-size: 30px;
+    margin: 8px 0;
+}
 
-</section>
+.game-side #bingoCards {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
 
-<script src="script.js"></script>
+.game-side .bingo-card {
+    width: 100%;
+    min-width: 0;
+    padding: 5px;
+}
 
-</body>
-</html>
+.game-side .bingo-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 2px;
+}

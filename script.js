@@ -103,6 +103,7 @@ const pages = [
     "account",
     "balance",
     "history",
+    "instruction",
     "game",
     "bingoPlay"
 ];
@@ -585,4 +586,7 @@ function startBingoDraw() {
             }, 4000);
         }
     }, 4000);
+}
+function showInstruction() {
+    showPage("instruction");
 }

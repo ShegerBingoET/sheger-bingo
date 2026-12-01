@@ -340,3 +340,37 @@ input {
     padding: 3px 0;
     text-align: center;
 }
+/* SHEGER BINGO NUMBER BOARD */
+#numberBoard {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 5px;
+    width: 100%;
+}
+
+.bingo-number-column {
+    display: grid;
+    grid-template-rows: 30px repeat(15, 30px);
+    gap: 3px;
+}
+
+.bingo-number-column h3 {
+    color: #f5cb58;
+    margin: 0;
+    text-align: center;
+}
+
+.bingo-number {
+    background: #30245f;
+    color: white;
+    border: 1px solid #f5cb58;
+    border-radius: 4px;
+    text-align: center;
+    padding: 5px 0;
+    font-size: 12px;
+}
+
+.bingo-number.called {
+    background: #18a86b;
+    color: white;
+}

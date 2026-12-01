@@ -240,6 +240,25 @@ for (let i = 1; i <= 600; i++) {
 
     document.getElementById("selectedCount").textContent =
         "Selected: " + selectedCards.length + " / 2";
+
+    // SHOW SELECTED CARDS IMMEDIATELY
+    playerBingoCards = [];
+
+    const previewBox =
+        document.getElementById("selectedCardPreview");
+
+    previewBox.innerHTML = "";
+
+    selectedCards.forEach((cardNumber, index) => {
+        const card = document.createElement("div");
+        card.className = "bingo-card";
+
+        card.innerHTML =
+            "<h3>Cartela No: " + cardNumber + "</h3>" +
+            generateBingoCard(index);
+
+        previewBox.appendChild(card);
+    });
 };
 
 cardChoices.appendChild(btn);

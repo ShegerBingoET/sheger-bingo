@@ -229,10 +229,10 @@ for (let i = 1; i <= 600; i++) {
         selectedCards = selectedCards.filter(n => n !== i);
         btn.classList.remove("selected");
     } else {
-        if (selectedCards.length >= 2) {
-            alert("You can select only 2 cards!");
-            return;
-        }
+        if (selectedCards.length > 0) {
+    alert("60 seconds finished! Moving to Bingo...");
+    confirmCards();
+}
 
         selectedCards.push(i);
         btn.classList.add("selected");

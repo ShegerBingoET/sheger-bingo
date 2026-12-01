@@ -3,6 +3,7 @@ let selectedCards = [];
 let playerBingoCards = [];
 let drawnNumbers = [];
 let drawInterval = null;
+let drawTimeout = null;
 let selectionTimeLeft = 60;
 let selectionInterval = null;
 let cardsConfirmed = false;
@@ -119,6 +120,14 @@ function showPage(pageId) {
 }
 
 function showMenu() {
+    clearInterval(drawInterval);
+    clearInterval(selectionInterval);
+    clearTimeout(drawTimeout);
+
+    drawInterval = null;
+    selectionInterval = null;
+    drawTimeout = null;
+
     showPage("menu");
 }
 
@@ -230,7 +239,6 @@ for (let i = 1; i <= 600; i++) {
         btn.classList.remove("selected");
     } else {
         if (selectedCards.length > 0) {
-    alert("60 seconds finished! Moving to Bingo...");
     confirmCards();
 }
 
@@ -587,7 +595,7 @@ function startBingoDraw() {
     document.getElementById("result").textContent =
         "Get ready! First number in 4 seconds...";
 
-    setTimeout(function () {
+    drawTimeout = setTimeout(function () {
         drawBingoNumber();
 
         if (drawnNumbers.length < 75 &&

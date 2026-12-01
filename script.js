@@ -238,9 +238,10 @@ for (let i = 1; i <= 600; i++) {
         selectedCards = selectedCards.filter(n => n !== i);
         btn.classList.remove("selected");
     } else {
-        if (selectedCards.length > 0) {
-    confirmCards();
-}
+        if (selectedCards.length >= 2) {
+            alert("You can select only 2 cards!");
+            return;
+        }
 
         selectedCards.push(i);
         btn.classList.add("selected");
@@ -249,7 +250,6 @@ for (let i = 1; i <= 600; i++) {
     document.getElementById("selectedCount").textContent =
         "Selected: " + selectedCards.length + " / 2";
 
-    // SHOW SELECTED CARDS IMMEDIATELY
     playerBingoCards = [];
 
     const previewBox =

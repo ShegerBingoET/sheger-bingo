@@ -140,6 +140,7 @@ function showGame() {
     cardsConfirmed = false;
 
     document.getElementById("bingoCards").innerHTML = "";
+    document.getElementById("selectedCardPreview").innerHTML = "";
     document.getElementById("cardSelection").style.display = "block";
     document.getElementById("selectedCount").textContent = "Selected: 0 / 2";
     document.getElementById("result").textContent = "Choose your Cartela";

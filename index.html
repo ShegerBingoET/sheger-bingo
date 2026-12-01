@@ -47,11 +47,7 @@
             📝
             <span>REGISTER</span>
         </button>
-
-       <button class="menu-btn" onclick="showGame()">
-    🎮
-    <span>PLAY BINGO</span>
-</button>
+        <button class="menu-btn" onclick="try { showGame(); } catch(e) { alert('ERROR: ' + e.message); }"></button>
 
     </div>
 
@@ -107,6 +103,21 @@
     <div id="transactionHistory">
         <p>No transactions yet.</p>
     </div>
+
+    <button onclick="showMenu()">⬅ BACK TO MENU</button>
+    </section>
+    
+
+<!-- INSTRUCTION PAGE -->
+<section id="instruction" style="display:none;">
+    <h2>📖 SHEGER BINGO INSTRUCTION</h2>
+
+    <p>1. Choose 1 or 2 Cartela numbers (1–600).</p>
+    <p>2. You have 60 seconds to select your Cartela.</p>
+    <p>3. After selection closes, Bingo starts automatically.</p>
+    <p>4. Bingo numbers are drawn from 1 to 75.</p>
+    <p>5. Match the called numbers on your Cartela.</p>
+    <p>6. Complete a line or four corners to win.</p>
 
     <button onclick="showMenu()">⬅ BACK TO MENU</button>
 </section>

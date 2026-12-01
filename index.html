@@ -181,23 +181,27 @@
 
     <div class="bingo-layout">
 
-        <div>
-            <h3>NUMBER BOARD (1–75)</h3>
-            <div id="numberBoard"></div>
-        </div>
+    <!-- LEFT: NUMBER BOARD -->
+    <div class="number-panel">
+        <h3>NUMBER BOARD (1–75)</h3>
+        <div id="numberBoard"></div>
+    </div>
 
-        <div>
+    <!-- RIGHT: LAST NUMBER AND CARDS -->
+    <div class="game-side">
+
+        <div class="last-number-panel">
             <h3>LAST NUMBER</h3>
             <h1 id="currentNumber">---</h1>
             <div id="recentNumbers"></div>
         </div>
 
+        <h3>MY BINGO CARDS</h3>
+        <div id="bingoCards"></div>
+
     </div>
 
-    <h3>MY BINGO CARDS</h3>
-    <div id="bingoCards"></div>
-
-    <h3 id="result">Waiting for game...</h3>
+</div>
 
     <button onclick="showMenu()">LEAVE GAME</button>
     <button onclick="refreshGame()">REFRESH</button>

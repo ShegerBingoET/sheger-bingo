@@ -444,3 +444,50 @@ input {
     grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 2px;
 }
+.bingo-layout {
+    display: grid;
+    grid-template-columns: 55% 45%;
+    gap: 6px;
+    align-items: stretch;
+}
+
+.number-panel,
+.game-side {
+    min-width: 0;
+    height: 100%;
+}
+
+.number-panel {
+    padding-bottom: 12px;
+}
+
+.game-side {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.last-number-panel {
+    padding: 4px 2px;
+    margin-bottom: 4px;
+}
+
+.last-number-panel h1 {
+    font-size: 24px;
+    margin: 4px 0;
+}
+
+.game-side #bingoCards {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.game-side .bingo-card {
+    padding: 3px;
+}
+
+.game-side .bingo-grid div {
+    font-size: 9px;
+    padding: 2px 0;
+}

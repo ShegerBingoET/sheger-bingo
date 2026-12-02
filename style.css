@@ -354,10 +354,37 @@ input {
     gap: 3px;
 }
 
+/* BINGO LETTER BOXES */
 .bingo-number-column h3 {
-    color: #f5cb58;
+    height: 31px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 5px;
+    color: white;
+    font-size: 15px;
+    font-weight: bold;
     margin: 0;
-    text-align: center;
+}
+
+.bingo-number-column:nth-child(1) h3 {
+    background: #e53935;
+}
+
+.bingo-number-column:nth-child(2) h3 {
+    background: #f9a825;
+}
+
+.bingo-number-column:nth-child(3) h3 {
+    background: #18a86b;
+}
+
+.bingo-number-column:nth-child(4) h3 {
+    background: #1976d2;
+}
+
+.bingo-number-column:nth-child(5) h3 {
+    background: #8e44ad;
 }
 
 .bingo-number {
@@ -521,4 +548,32 @@ input {
 .game-side .bingo-grid div {
     font-size: 9px;
     padding: 2px 0;
+}
+/* GAME INFO BOXES */
+.game-info {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 5px;
+    width: 100%;
+    margin: 5px 0 8px;
+}
+
+.game-info div {
+    background: #30245f;
+    border: 1px solid #b99a48;
+    border-radius: 6px;
+    padding: 6px 2px;
+    text-align: center;
+    color: #e8d58b;
+    font-size: 10px;
+    min-width: 0;
+}
+
+.game-info span {
+    display: block;
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: bold;
+    margin-top: 4px;
+    overflow-wrap: anywhere;
 }

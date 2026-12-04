@@ -86,17 +86,18 @@ def create_tables():
             UNIQUE (round_id, card_number)
         )
     """)
-    cur.execute("""
-    CREATE TABLE IF NOT EXISTS game_rounds (
-        id SERIAL PRIMARY KEY,
-        status VARCHAR(20) NOT NULL DEFAULT 'selection',
-        started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-        selection_ends_at TIMESTAMPTZ NOT NULL,
-        ended_at TIMESTAMPTZ
-    )
-""")
 
-   conn.commit()
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS game_rounds (
+            id SERIAL PRIMARY KEY,
+            status VARCHAR(20) NOT NULL DEFAULT 'selection',
+            started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            selection_ends_at TIMESTAMPTZ NOT NULL,
+            ended_at TIMESTAMPTZ
+        )
+    """)
+
+    conn.commit()
     cur.close()
     conn.close()
 

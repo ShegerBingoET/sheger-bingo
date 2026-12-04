@@ -1,9 +1,51 @@
 import os
+import hmac
+import hashlib
+import json
+import time
+from urllib.parse import parse_qsl
 import psycopg2
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
 
 app = FastAPI()
+def verify_telegram(init_data):
+    data = dict(parse_qsl(init_data, strict_parsing=True))
+
+    received_hash = data.pop("hash", None)
+    if not received_hash:
+        return None
+
+    bot_token = os.environ.get("TELEGRAM_BOT_TOKEN")
+    if not bot_token:
+        return None
+
+    data_check_string = "\n".join(
+        f"{key}={value}" for key, value in sorted(data.items())
+    )
+
+    secret_key = hmac.new(
+        b"WebAppData",
+        bot_token.encode(),
+        hashlib.sha256
+    ).digest()
+
+    calculated_hash = hmac.new(
+        secret_key,
+        data_check_string.encode(),
+        hashlib.sha256
+    ).hexdigest()
+
+    if not hmac.compare_digest(calculated_hash, received_hash):
+        return None
+
+    auth_date = int(data.get("auth_date", 0))
+
+    if time.time() - auth_date > 86400:
+        return None
+
+    return json.loads(data["user"])
 
 app.add_middleware(
     CORSMiddleware,
@@ -48,5 +90,3 @@ def create_tables():
     conn.commit()
     cur.close()
     conn.close()
-
-

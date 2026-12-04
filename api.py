@@ -50,10 +50,3 @@ def create_tables():
     conn.close()
 
 
-@app.get("/setup-database")
-def setup_database():
-    try:
-        create_tables()
-        return {"status": "database table created"}
-    except Exception:
-        return {"status": "database setup failed"}

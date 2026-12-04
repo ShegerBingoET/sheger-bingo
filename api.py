@@ -4,12 +4,14 @@ import hashlib
 import json
 import time
 from urllib.parse import parse_qsl
+
 import psycopg2
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
 
 app = FastAPI()
+
+
 def verify_telegram(init_data):
     data = dict(parse_qsl(init_data, strict_parsing=True))
 
@@ -47,6 +49,7 @@ def verify_telegram(init_data):
 
     return json.loads(data["user"])
 
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -62,7 +65,22 @@ def home():
 
 @app.get("/db-status")
 def db_status():
-    @app.get("/tables-status")
+    try:
+        conn = psycopg2.connect(os.environ["DATABASE_URL"])
+        cur = conn.cursor()
+
+        cur.execute("SELECT 1")
+
+        cur.close()
+        conn.close()
+
+        return {"database": "connected"}
+
+    except Exception:
+        return {"database": "connection failed"}
+
+
+@app.get("/tables-status")
 def tables_status():
     conn = psycopg2.connect(os.environ["DATABASE_URL"])
     cur = conn.cursor()
@@ -79,15 +97,6 @@ def tables_status():
     conn.close()
 
     return {"tables": tables}
-    try:
-        conn = psycopg2.connect(os.environ["DATABASE_URL"])
-        cur = conn.cursor()
-        cur.execute("SELECT 1")
-        cur.close()
-        conn.close()
-        return {"database": "connected"}
-    except Exception:
-        return {"database": "connection failed"}
 
 
 def create_tables():

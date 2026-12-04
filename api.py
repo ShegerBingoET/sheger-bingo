@@ -96,6 +96,11 @@ def create_tables():
     )
 """)
 
-    conn.commit()
+   conn.commit()
     cur.close()
     conn.close()
+
+
+@app.on_event("startup")
+def startup_create_tables():
+    create_tables()

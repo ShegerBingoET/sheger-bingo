@@ -62,6 +62,23 @@ def home():
 
 @app.get("/db-status")
 def db_status():
+    @app.get("/tables-status")
+def tables_status():
+    conn = psycopg2.connect(os.environ["DATABASE_URL"])
+    cur = conn.cursor()
+
+    cur.execute("""
+        SELECT table_name
+        FROM information_schema.tables
+        WHERE table_schema = 'public'
+    """)
+
+    tables = [row[0] for row in cur.fetchall()]
+
+    cur.close()
+    conn.close()
+
+    return {"tables": tables}
     try:
         conn = psycopg2.connect(os.environ["DATABASE_URL"])
         cur = conn.cursor()

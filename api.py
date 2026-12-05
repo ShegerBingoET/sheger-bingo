@@ -1,4 +1,5 @@
 import os
+from pydantic import BaseModel
 import hmac
 import hashlib
 import json
@@ -6,10 +7,14 @@ import time
 from urllib.parse import parse_qsl
 
 import psycopg2
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
 app = FastAPI()
+class CardReservationRequest(BaseModel):
+    init_data: str
+    round_id: int
+    card_numbers: list[int]
 
 
 def verify_telegram(init_data):
@@ -97,6 +102,87 @@ def tables_status():
     conn.close()
 
     return {"tables": tables}
+    @app.post("/reserve-cards")
+def reserve_cards(request: CardReservationRequest):
+    if len(request.card_numbers) < 1 or len(request.card_numbers) > 2:
+        raise HTTPException(
+            status_code=400,
+            detail="Choose 1 or 2 cards"
+        )
+
+    if len(set(request.card_numbers)) != len(request.card_numbers):
+        raise HTTPException(
+            status_code=400,
+            detail="Duplicate card numbers"
+        )
+
+    if any(n < 1 or n > 600 for n in request.card_numbers):
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid card number"
+        )
+
+    user = verify_telegram(request.init_data)
+
+    if not user:
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid Telegram user"
+        )
+
+    telegram_user_id = user["id"]
+
+    conn = psycopg2.connect(os.environ["DATABASE_URL"])
+
+    try:
+        cur.execute("""
+    SELECT status, selection_ends_at > NOW()
+    FROM game_rounds
+    WHERE id = %s
+""", (request.round_id,))
+
+round_data = cur.fetchone()
+
+if not round_data or round_data[0] != "selection" or not round_data[1]:
+    raise HTTPException(
+        status_code=400,
+        detail="Round is not open"
+    )
+
+        cur.execute("""
+            SELECT COUNT(*)
+            FROM card_reservations
+            WHERE round_id = %s
+            AND telegram_user_id = %s
+        """, (request.round_id, telegram_user_id))
+
+        existing = cur.fetchone()[0]
+
+        if existing + len(request.card_numbers) > 2:
+            raise HTTPException(
+                status_code=400,
+                detail="Maximum 2 cards allowed"
+            )
+
+        for card_number in request.card_numbers:
+            cur.execute("""
+                INSERT INTO card_reservations
+                (round_id, card_number, telegram_user_id)
+                VALUES (%s, %s, %s)
+            """, (request.round_id, card_number, telegram_user_id))
+
+        conn.commit()
+        return {"status": "success"}
+
+    except psycopg2.IntegrityError:
+        conn.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="A card is already reserved"
+        )
+
+    finally:
+        conn.close()
 
 
 def create_tables():
@@ -131,3 +217,21 @@ def create_tables():
 @app.on_event("startup")
 def startup_create_tables():
     create_tables()
+
+    conn = psycopg2.connect(os.environ["DATABASE_URL"])
+    cur = conn.cursor()
+
+    cur.execute("""
+        INSERT INTO game_rounds (selection_ends_at)
+        SELECT NOW() + INTERVAL '60 seconds'
+        WHERE NOT EXISTS (
+            SELECT 1
+            FROM game_rounds
+            WHERE status = 'selection'
+            AND selection_ends_at > NOW()
+        )
+    """)
+
+    conn.commit()
+    cur.close()
+    conn.close()

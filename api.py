@@ -102,7 +102,9 @@ def tables_status():
     conn.close()
 
     return {"tables": tables}
-    @app.post("/reserve-cards")
+
+
+@app.post("/reserve-cards")
 def reserve_cards(request: CardReservationRequest):
     if len(request.card_numbers) < 1 or len(request.card_numbers) > 2:
         raise HTTPException(
@@ -135,19 +137,21 @@ def reserve_cards(request: CardReservationRequest):
     conn = psycopg2.connect(os.environ["DATABASE_URL"])
 
     try:
+        cur = conn.cursor()
+
         cur.execute("""
-    SELECT status, selection_ends_at > NOW()
-    FROM game_rounds
-    WHERE id = %s
-""", (request.round_id,))
+            SELECT status, selection_ends_at > NOW()
+            FROM game_rounds
+            WHERE id = %s
+        """, (request.round_id,))
 
-round_data = cur.fetchone()
+        round_data = cur.fetchone()
 
-if not round_data or round_data[0] != "selection" or not round_data[1]:
-    raise HTTPException(
-        status_code=400,
-        detail="Round is not open"
-    )
+        if not round_data or round_data[0] != "selection" or not round_data[1]:
+            raise HTTPException(
+                status_code=400,
+                detail="Round is not open"
+            )
 
         cur.execute("""
             SELECT COUNT(*)

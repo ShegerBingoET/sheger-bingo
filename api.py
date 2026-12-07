@@ -223,19 +223,23 @@ def startup_create_tables():
     create_tables()
 
     conn = psycopg2.connect(os.environ["DATABASE_URL"])
-    cur = conn.cursor()
 
-    cur.execute("""
-        INSERT INTO game_rounds (selection_ends_at)
-        SELECT NOW() + INTERVAL '60 seconds'
-        WHERE NOT EXISTS (
-            SELECT 1
-            FROM game_rounds
-            WHERE status = 'selection'
-            AND selection_ends_at > NOW()
-        )
-    """)
+    try:
+        cur = conn.cursor()
 
-    conn.commit()
-    cur.close()
-    conn.close()
+        cur.execute("""
+            INSERT INTO game_rounds (selection_ends_at)
+            SELECT NOW() + INTERVAL '60 seconds'
+            WHERE NOT EXISTS (
+                SELECT 1
+                FROM game_rounds
+                WHERE status = 'selection'
+                AND selection_ends_at > NOW()
+            )
+        """)
+
+        conn.commit()
+
+    finally:
+        cur.close()
+        conn.close()

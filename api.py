@@ -164,6 +164,107 @@ def current_round():
 
     finally:
         conn.close()
+        
+ 
+
+@app.post("/draw-number/{round_id}")
+def draw_number(round_id: int):
+    conn = psycopg2.connect(os.environ["DATABASE_URL"])
+
+    try:
+        with conn:
+            with conn.cursor() as cur:
+
+                cur.execute("""
+                    SELECT pg_advisory_xact_lock(20261207)
+                """)
+
+                cur.execute("""
+                    SELECT status, selection_ends_at
+                    FROM game_rounds
+                    WHERE id = %s
+                """, (round_id,))
+
+                round_data = cur.fetchone()
+
+                if not round_data:
+                    raise HTTPException(
+                        status_code=404,
+                        detail="Round not found"
+                    )
+
+                if round_data[0] != "drawing":
+                    return {"status": "not_drawing"}
+
+                cur.execute("""
+                    SELECT COUNT(*)
+                    FROM drawn_numbers
+                    WHERE round_id = %s
+                """, (round_id,))
+
+                draw_count = cur.fetchone()[0]
+
+                if draw_count >= 75:
+                    cur.execute("""
+                        UPDATE game_rounds
+                        SET status = 'completed',
+                            ended_at = NOW()
+                        WHERE id = %s
+                    """, (round_id,))
+
+                    return {"status": "completed"}
+
+                next_order = draw_count + 1
+
+                cur.execute("""
+                    SELECT NOW() >=
+                    %s + (%s * INTERVAL '4 seconds')
+                """, (round_data[1], next_order))
+
+                if not cur.fetchone()[0]:
+                    return {
+                        "status": "waiting",
+                        "draw_order": next_order
+                    }
+
+                cur.execute("""
+                    SELECT series.number
+                    FROM generate_series(1, 75)
+                    AS series(number)
+                    WHERE NOT EXISTS (
+                        SELECT 1
+                        FROM drawn_numbers
+                        WHERE round_id = %s
+                        AND number = series.number
+                    )
+                    ORDER BY RANDOM()
+                    LIMIT 1
+                """, (round_id,))
+
+                result = cur.fetchone()
+
+                if not result:
+                    return {"status": "no_numbers_available"}
+
+                number = result[0]
+
+                cur.execute("""
+                    INSERT INTO drawn_numbers
+                    (round_id, number, draw_order)
+                    VALUES (%s, %s, %s)
+                """, (round_id, number, next_order))
+
+                return {
+                    "status": "drawn",
+                    "round_id": round_id,
+                    "number": number,
+                    "draw_order": next_order
+                }
+
+    finally:
+        conn.close()
+
+
 
 
 @app.post("/reserve-cards")

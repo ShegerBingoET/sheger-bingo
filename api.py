@@ -104,6 +104,7 @@ def tables_status():
     return {"tables": tables}
 
 
+
 @app.get("/current-round")
 def current_round():
     conn = psycopg2.connect(os.environ["DATABASE_URL"])
@@ -116,26 +117,39 @@ def current_round():
                     SELECT pg_advisory_xact_lock(20261207)
                 """)
 
+                # Filannoon yoo xumurame gara drawing ce'uu
+                cur.execute("""
+                    UPDATE game_rounds
+                    SET status = 'drawing'
+                    WHERE status = 'selection'
+                    AND selection_ends_at <= NOW()
+                """)
+
+                # Round hojii irra jiru barbaaduu
                 cur.execute("""
                     SELECT id, status, selection_ends_at,
                            GREATEST(0, EXTRACT(EPOCH FROM
-                           (selection_ends_at - NOW())))::INTEGER
+                           (selection_ends_at - NOW())))::INTEGER,
+                           GREATEST(0, EXTRACT(EPOCH FROM
+                           (selection_ends_at + INTERVAL '4 seconds'
+                           - NOW())))::INTEGER
                     FROM game_rounds
-                    WHERE status = 'selection'
-                    AND selection_ends_at > NOW()
+                    WHERE status IN ('selection', 'drawing')
                     ORDER BY id DESC
                     LIMIT 1
                 """)
 
                 round_data = cur.fetchone()
 
+                # Round hojii irra jiru yoo hin jirre haaraa uumuu
                 if not round_data:
                     cur.execute("""
                         INSERT INTO game_rounds (selection_ends_at)
                         VALUES (NOW() + INTERVAL '60 seconds')
                         RETURNING id, status, selection_ends_at,
                         GREATEST(0, EXTRACT(EPOCH FROM
-                        (selection_ends_at - NOW())))::INTEGER
+                        (selection_ends_at - NOW())))::INTEGER,
+                        0
                     """)
 
                     round_data = cur.fetchone()
@@ -144,11 +158,13 @@ def current_round():
                     "round_id": round_data[0],
                     "status": round_data[1],
                     "selection_ends_at": round_data[2].isoformat(),
-                    "seconds_left": round_data[3]
+                    "seconds_left": round_data[3],
+                    "first_draw_in": round_data[4]
                 }
 
     finally:
         conn.close()
+
 
 @app.post("/reserve-cards")
 def reserve_cards(request: CardReservationRequest):

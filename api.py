@@ -104,6 +104,38 @@ def tables_status():
     return {"tables": tables}
 
 
+@app.get("/current-round")
+def current_round():
+    conn = psycopg2.connect(os.environ["DATABASE_URL"])
+
+    try:
+        with conn.cursor() as cur:
+            cur.execute("""
+                SELECT id, status, selection_ends_at,
+                       GREATEST(0, EXTRACT(EPOCH FROM
+                       (selection_ends_at - NOW())))::INTEGER
+                FROM game_rounds
+                WHERE status = 'selection'
+                AND selection_ends_at > NOW()
+                ORDER BY id DESC
+                LIMIT 1
+            """)
+
+            round_data = cur.fetchone()
+
+            if not round_data:
+                return {"status": "no_active_round"}
+
+            return {
+                "round_id": round_data[0],
+                "status": round_data[1],
+                "selection_ends_at": round_data[2].isoformat(),
+                "seconds_left": round_data[3]
+            }
+
+    finally:
+        conn.close()
+        
 @app.post("/reserve-cards")
 def reserve_cards(request: CardReservationRequest):
     if len(request.card_numbers) < 1 or len(request.card_numbers) > 2:

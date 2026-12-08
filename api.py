@@ -143,6 +143,7 @@ def reserve_cards(request: CardReservationRequest):
             SELECT status, selection_ends_at > NOW()
             FROM game_rounds
             WHERE id = %s
+            FOR UPDATE
         """, (request.round_id,))
 
         round_data = cur.fetchone()

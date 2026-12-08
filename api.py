@@ -266,6 +266,7 @@ def create_tables():
         )
     """)
 
+    
     cur.execute("""
         CREATE TABLE IF NOT EXISTS game_rounds (
             id SERIAL PRIMARY KEY,
@@ -276,9 +277,22 @@ def create_tables():
         )
     """)
 
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS drawn_numbers (
+            id SERIAL PRIMARY KEY,
+            round_id INTEGER NOT NULL REFERENCES game_rounds(id),
+            number INTEGER NOT NULL CHECK (number BETWEEN 1 AND 75),
+            draw_order INTEGER NOT NULL,
+            drawn_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            UNIQUE (round_id, number),
+            UNIQUE (round_id, draw_order)
+        )
+    """)
+
     conn.commit()
     cur.close()
     conn.close()
+
 
 
 

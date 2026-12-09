@@ -164,6 +164,7 @@ function showMenu() {
     showPage("menu");
 }
 
+
 async function showGame() {
     showPage("game");
 
@@ -172,10 +173,13 @@ async function showGame() {
     drawnNumbers = [];
     cardsConfirmed = false;
 
+    clearInterval(selectionInterval);
+
     document.getElementById("bingoCards").innerHTML = "";
     document.getElementById("selectedCardPreview").innerHTML = "";
     document.getElementById("cardSelection").style.display = "block";
     document.getElementById("selectedCount").textContent = "Selected: 0 / 2";
+    document.getElementById("selectionTimer").textContent = "0";
 
     document.querySelectorAll("#cardChoices button").forEach(btn => {
         btn.classList.remove("selected");
@@ -196,6 +200,9 @@ async function showGame() {
             document.getElementById("result").textContent =
                 "Choose your Cartela";
 
+            document.getElementById("selectionTimer").textContent =
+                round.seconds_left;
+
             startCardSelectionTimer();
             return;
         }
@@ -215,9 +222,19 @@ async function showGame() {
             const data = await response.json();
 
             if (!response.ok) {
-                throw new Error(data.detail || "Could not restore cards.");
+                throw new Error(
+                    data.detail || "Could not restore cards."
+                );
             }
 
+            if (
+                !data.round_id ||
+                !Array.isArray(data.card_numbers)
+            ) {
+                throw new Error("Invalid card data.");
+            }
+
+            currentRoundId = data.round_id;
             selectedCards = data.card_numbers;
 
             if (selectedCards.length === 0) {
@@ -250,7 +267,11 @@ async function showGame() {
                 "Your cards restored! Loading Bingo numbers...";
 
             startBingoDraw();
+            return;
         }
+
+        document.getElementById("result").textContent =
+            "No active game round.";
 
     } catch (error) {
         console.error("Game restore error:", error);
@@ -259,6 +280,7 @@ async function showGame() {
             error.message;
     }
 }
+
 function showRegister() {
     showPage("register");
 }

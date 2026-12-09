@@ -11,10 +11,17 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
 app = FastAPI()
+
 class CardReservationRequest(BaseModel):
     init_data: str
     round_id: int
     card_numbers: list[int]
+
+
+class MyCardsRequest(BaseModel):
+    init_data: str
+    round_id: int
+
 
 
 def verify_telegram(init_data):
@@ -381,6 +388,40 @@ def reserve_cards(request: CardReservationRequest):
 
     finally:
         conn.close()
+
+@app.post("/my-cards")
+def get_my_cards(request: MyCardsRequest):
+    user = verify_telegram(request.init_data)
+
+    if not user:
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid Telegram user"
+        )
+
+    conn = psycopg2.connect(os.environ["DATABASE_URL"])
+
+    try:
+        with conn:
+            with conn.cursor() as cur:
+                cur.execute("""
+                    SELECT card_number
+                    FROM card_reservations
+                    WHERE round_id = %s
+                    AND telegram_user_id = %s
+                    ORDER BY card_number
+                """, (request.round_id, user["id"]))
+
+                rows = cur.fetchall()
+
+                return {
+                    "round_id": request.round_id,
+                    "card_numbers": [row[0] for row in rows]
+                }
+
+    finally:
+        conn.close()
+
 
 
 def create_tables():

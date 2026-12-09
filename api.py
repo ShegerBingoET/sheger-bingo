@@ -263,6 +263,36 @@ def draw_number(round_id: int):
 
     finally:
         conn.close()
+@app.get("/round/{round_id}/drawn-numbers")
+def get_drawn_numbers(round_id: int):
+    conn = psycopg2.connect(os.environ["DATABASE_URL"])
+
+    try:
+        with conn:
+            with conn.cursor() as cur:
+                cur.execute("""
+                    SELECT number, draw_order
+                    FROM drawn_numbers
+                    WHERE round_id = %s
+                    ORDER BY draw_order
+                """, (round_id,))
+
+                rows = cur.fetchall()
+
+                return {
+                    "round_id": round_id,
+                    "drawn_numbers": [
+                        {
+                            "number": row[0],
+                            "draw_order": row[1]
+                        }
+                        for row in rows
+                    ]
+                }
+
+    finally:
+        conn.close()
+
 
 
 

@@ -7,6 +7,39 @@ let drawTimeout = null;
 let selectionTimeLeft = 60;
 let selectionInterval = null;
 let cardsConfirmed = false;
+let telegramInitData = "";
+
+if (window.Telegram && window.Telegram.WebApp) {
+    const telegramApp = window.Telegram.WebApp;
+
+    telegramApp.ready();
+    telegramInitData = telegramApp.initData || "";
+}
+let currentRoundId = null;
+
+const API_BASE_URL = "https://sheger-bingo-46xx.onrender.com";
+
+async function loadCurrentRound() {
+    try {
+        const response = await fetch(
+            API_BASE_URL + "/current-round"
+        );
+
+if (!response.ok) {
+            throw new Error("Could not load current round");
+        }
+
+        const data = await response.json();
+
+        currentRoundId = data.round_id;
+
+        return data;
+
+    } catch (error) {
+        console.error("Round error:", error);
+        return null;
+    }
+}
 
 let mainWallet = Number(localStorage.getItem("sbMainWallet"));
 let playWallet = Number(localStorage.getItem("sbPlayWallet"));
@@ -369,43 +402,90 @@ function startCardSelectionTimer() {
     }, 1000);
 }
 
-function generateBingoCard(cardIndex) {
-const ranges = [
-[1, 15],
-[16, 30],
-[31, 45],
-[46, 60],
-[61, 75]
-];
-const columns = ranges.map(range => {
-let numbers = [];
-while (numbers.length < 5) {
-let n = Math.floor(
-Math.random() * (range[1] - range[0] + 1)
-) + range[0];
-if (!numbers.includes(n)) {
-numbers.push(n);
+
+async function confirmCards() {
+    if (cardsConfirmed) return;
+
+    if (selectedCards.length === 0) {
+        document.getElementById("result").textContent =
+            "No cards selected!";
+        return;
+    }
+
+    if (!telegramInitData) {
+        document.getElementById("result").textContent =
+            "Please open Sheger Bingo inside Telegram!";
+        return;
+    }
+
+    document.getElementById("result").textContent =
+        "Reserving your cards...";
+
+    try {
+        const round = await loadCurrentRound();
+
+        if (!round || round.status !== "selection" ||
+            round.seconds_left <= 0) {
+            throw new Error("Card selection is closed!");
+        }
+
+        const response = await fetch(
+            API_BASE_URL + "/reserve-cards",
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    init_data: telegramInitData,
+                    round_id: round.round_id,
+                    card_numbers: selectedCards
+                })
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(
+                data.detail || "Card reservation failed"
+            );
+        }
+
+        cardsConfirmed = true;
+        clearInterval(selectionInterval);
+
+        playerBingoCards = [];
+
+        const cardBox =
+            document.getElementById("bingoCards");
+
+        cardBox.innerHTML = "";
+
+        selectedCards.forEach((cardNumber, index) => {
+            const card = document.createElement("div");
+            card.className = "bingo-card";
+
+            card.innerHTML =
+                "<h3>Cartela No: " + cardNumber + "</h3>" +
+                generateBingoCard(index);
+
+            cardBox.appendChild(card);
+        });
+
+        showPage("bingoPlay");
+
+        document.getElementById("result").textContent =
+            "Cards reserved! Waiting for shared Bingo numbers...";
+
+    } catch (error) {
+        document.getElementById("result").textContent =
+            error.message;
+
+        console.error("Card reservation error:", error);
+    }
 }
-}
-return numbers;
-});
-playerBingoCards.push(columns);
-let html = `<div class="bingo-grid" data-card="${cardIndex}">`;
-["B", "I", "N", "G", "O"].forEach(letter => {
-html += `<div>${letter}</div>`;
-});
-for (let row = 0; row < 5; row++) {
-for (let col = 0; col < 5; col++) {
-if (row === 2 && col === 2) {
-html += `<div class="free-cell">FREE</div>`;
-} else {
-html += `<div class="bingo-cell" data-number="${columns[col][row]}">${columns[col][row]}</div>`;
-}
-}
-}
-html += `</div>`;
-return html;
-}
+
 
 function confirmCards() {
     if (cardsConfirmed) return;
@@ -618,3 +698,62 @@ function startBingoDraw() {
 function showInstruction() {
     showPage("instruction");
 }
+
+function generateBingoCard(cardIndex) {
+    const cardNumber = selectedCards[cardIndex];
+
+    const ranges = [
+        [1, 15],
+        [16, 30],
+        [31, 45],
+        [46, 60],
+        [61, 75]
+    ];
+
+    let seed = cardNumber;
+
+    function seededRandom() {
+        seed = (seed * 9301 + 49297) % 233280;
+        return seed / 233280;
+    }
+
+    const columns = ranges.map(range => {
+        const numbers = [];
+
+        while (numbers.length < 5) {
+            const n = Math.floor(
+                seededRandom() * (range[1] - range[0] + 1)
+            ) + range[0];
+
+            if (!numbers.includes(n)) {
+                numbers.push(n);
+            }
+        }
+
+        return numbers;
+    });
+
+    playerBingoCards.push(columns);
+
+    let html = `<div class="bingo-grid" data-card="${cardIndex}">`;
+
+    ["B", "I", "N", "G", "O"].forEach(letter => {
+        html += `<div>${letter}</div>`;
+    });
+
+    for (let row = 0; row < 5; row++) {
+        for (let col = 0; col < 5; col++) {
+            if (row === 2 && col === 2) {
+                html += `<div class="free-cell">FREE</div>`;
+            } else {
+                html += `<div class="bingo-cell" data-number="${columns[col][row]}">${columns[col][row]}</div>`;
+            }
+        }
+    }
+
+    html += `</div>`;
+    return html;
+}
+
+
+

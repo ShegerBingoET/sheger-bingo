@@ -476,9 +476,11 @@ async function confirmCards() {
         showPage("bingoPlay");
 
         document.getElementById("result").textContent =
-            "Cards reserved! Waiting for shared Bingo numbers...";
+    "Cards reserved! Waiting for shared Bingo numbers...";
 
-    } catch (error) {
+startBingoDraw();
+
+} catch (error) {
         document.getElementById("result").textContent =
             error.message;
 
@@ -656,6 +658,7 @@ function checkBingoWinner() {
     return false;
 }
 
+
 function startBingoDraw() {
     clearInterval(drawInterval);
 
@@ -674,27 +677,89 @@ function startBingoDraw() {
     });
 
     document.getElementById("result").textContent =
-        "Get ready! First number in 4 seconds...";
+        "Waiting for shared Bingo numbers...";
 
-    drawTimeout = setTimeout(function () {
-        drawBingoNumber();
+    if (!currentRoundId) {
+        document.getElementById("result").textContent =
+            "Round not found!";
+        return;
+    }
 
-        if (drawnNumbers.length < 75 &&
-            !document.getElementById("result").textContent.includes("You won")) {
+    drawInterval = setInterval(async function () {
+    try {
 
-            drawInterval = setInterval(function () {
-                drawBingoNumber();
+        // Round yeroo ammaa haaromsuu
+        await loadCurrentRound();
 
-                if (
-                    document.getElementById("result").textContent.includes("You won") ||
-                    drawnNumbers.length >= 75
-                ) {
-                    clearInterval(drawInterval);
+        // Backend irraa lakkoofsa haaraa akka ba'u gaafachuu
+        await fetch(
+            API_BASE_URL + "/draw-number/" + currentRoundId,
+            { method: "POST" }
+        );
+
+        // Lakkoofsota ba'an database irraa dubbisuu
+        const response = await fetch(
+            API_BASE_URL + "/round/" +
+            currentRoundId + "/drawn-numbers"
+        );
+
+            if (!response.ok) {
+                throw new Error("Could not load drawn numbers");
+            }
+
+            const data = await response.json();
+
+            for (const item of data.drawn_numbers) {
+                const number = item.number;
+
+                if (drawnNumbers.includes(number)) {
+                    continue;
                 }
-            }, 4000);
+
+                drawnNumbers.push(number);
+
+                const letter = ["B", "I", "N", "G", "O"][
+                    Math.floor((number - 1) / 15)
+                ];
+
+                document.getElementById("currentNumber").textContent =
+                    letter + "-" + number;
+
+                const boardCell =
+                    document.getElementById("number-" + number);
+
+                if (boardCell) {
+                    boardCell.classList.add("called");
+                }
+
+                document.getElementById("calledCount").textContent =
+                    drawnNumbers.length;
+
+                document.getElementById("recentNumbers").textContent =
+                    drawnNumbers.slice(-5).reverse().join(" | ");
+
+                document.querySelectorAll(".bingo-cell").forEach(cell => {
+                    if (Number(cell.dataset.number) === number) {
+                        cell.classList.add("called");
+                    }
+                });
+
+                if (checkBingoWinner()) {
+                    clearInterval(drawInterval);
+                    return;
+                }
+            }
+
+            if (drawnNumbers.length >= 75) {
+                clearInterval(drawInterval);
+            }
+
+        } catch (error) {
+            console.error("Bingo draw error:", error);
         }
-    }, 4000);
+    }, 1000);
 }
+
 function showInstruction() {
     showPage("instruction");
 }

@@ -405,18 +405,29 @@ def get_my_cards(request: MyCardsRequest):
         with conn:
             with conn.cursor() as cur:
                 cur.execute("""
-                    SELECT card_number
-                    FROM card_reservations
-                    WHERE round_id = %s
-                    AND telegram_user_id = %s
-                    ORDER BY card_number
-                """, (request.round_id, user["id"]))
+                    SELECT cr.round_id, cr.card_number
+                    FROM card_reservations cr
+                    JOIN game_rounds gr ON gr.id = cr.round_id
+                    WHERE cr.telegram_user_id = %s
+                    ORDER BY cr.round_id DESC, cr.card_number
+                """, (user["id"],))
 
                 rows = cur.fetchall()
 
+                if not rows:
+                    return {
+                        "round_id": None,
+                        "card_numbers": []
+                    }
+
+                latest_round_id = rows[0][0]
+
                 return {
-                    "round_id": request.round_id,
-                    "card_numbers": [row[0] for row in rows]
+                    "round_id": latest_round_id,
+                    "card_numbers": [
+                        row[1] for row in rows
+                        if row[0] == latest_round_id
+                    ]
                 }
 
     finally:

@@ -164,7 +164,7 @@ function showMenu() {
     showPage("menu");
 }
 
-function showGame() {
+async function showGame() {
     showPage("game");
 
     selectedCards = [];
@@ -176,13 +176,88 @@ function showGame() {
     document.getElementById("selectedCardPreview").innerHTML = "";
     document.getElementById("cardSelection").style.display = "block";
     document.getElementById("selectedCount").textContent = "Selected: 0 / 2";
-    document.getElementById("result").textContent = "Choose your Cartela";
 
     document.querySelectorAll("#cardChoices button").forEach(btn => {
         btn.classList.remove("selected");
     });
 
-    startCardSelectionTimer();
+    document.getElementById("result").textContent = "Loading game...";
+
+    try {
+        const round = await loadCurrentRound();
+
+        if (!round) {
+            throw new Error("Could not load game round.");
+        }
+
+        currentRoundId = round.round_id;
+
+        if (round.status === "selection") {
+            document.getElementById("result").textContent =
+                "Choose your Cartela";
+
+            startCardSelectionTimer();
+            return;
+        }
+
+        if (round.status === "drawing") {
+            const response = await fetch(API_BASE_URL + "/my-cards", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    init_data: telegramInitData,
+                    round_id: currentRoundId
+                })
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.detail || "Could not restore cards.");
+            }
+
+            selectedCards = data.card_numbers;
+
+            if (selectedCards.length === 0) {
+                document.getElementById("result").textContent =
+                    "You have no reserved cards in this round.";
+                return;
+            }
+
+            cardsConfirmed = true;
+
+            const cardBox = document.getElementById("bingoCards");
+            cardBox.innerHTML = "";
+
+            selectedCards.forEach((cardNumber, index) => {
+                const card = document.createElement("div");
+                card.className = "bingo-card";
+
+                card.innerHTML =
+                    "<h3>Cartela No: " + cardNumber + "</h3>" +
+                    generateBingoCard(index);
+
+                cardBox.appendChild(card);
+            });
+
+            document.getElementById("cardSelection").style.display = "none";
+
+            showPage("bingoPlay");
+
+            document.getElementById("result").textContent =
+                "Your cards restored! Loading Bingo numbers...";
+
+            startBingoDraw();
+        }
+
+    } catch (error) {
+        console.error("Game restore error:", error);
+
+        document.getElementById("result").textContent =
+            error.message;
+    }
 }
 function showRegister() {
     showPage("register");

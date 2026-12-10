@@ -826,10 +826,24 @@ if (roundData.status !== "drawing") {
 }
 
         // Backend irraa lakkoofsa haaraa akka ba'u gaafachuu
-        await fetch(
-            API_BASE_URL + "/draw-number/" + currentRoundId,
-            { method: "POST" }
-        );
+       const drawResponse = await fetch(
+    API_BASE_URL + "/draw-number/" + currentRoundId,
+    { method: "POST" }
+);
+
+const drawData = await drawResponse.json();
+
+console.log("BINGO DRAW RESPONSE:", drawData);
+
+if (!drawResponse.ok) {
+    throw new Error(
+        drawData.detail || "Bingo drawing failed"
+    );
+}
+
+if (drawData.status === "not_drawing") {
+    console.log("Round is not in drawing status");
+}
 
         // Lakkoofsota ba'an database irraa dubbisuu
         const response = await fetch(

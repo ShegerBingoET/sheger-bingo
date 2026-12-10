@@ -806,7 +806,24 @@ drawInterval = setInterval(async function () {
     try {
 
         // Backend irratti round haaromsuu
-        await fetch(API_BASE_URL + "/current-round");
+       const roundResponse = await fetch(
+    API_BASE_URL + "/current-round",
+    { cache: "no-store" }
+);
+
+if (!roundResponse.ok) {
+    throw new Error("Could not load current round");
+}
+
+const roundData = await roundResponse.json();
+
+currentRoundId = roundData.round_id;
+
+if (roundData.status !== "drawing") {
+    document.getElementById("result").textContent =
+        "Waiting for drawing to start...";
+    return;
+}
 
         // Backend irraa lakkoofsa haaraa akka ba'u gaafachuu
         await fetch(
@@ -872,10 +889,13 @@ drawInterval = setInterval(async function () {
                 clearInterval(drawInterval);
             }
 
-        } catch (error) {
-            console.error("Bingo draw error:", error);
-        }
-    }, 1000);
+       } catch (error) {
+            document.getElementById("result").textContent =
+          "Bingo Error: " + error.message;
+
+          console.error("Bingo draw error:", error);
+}
+   }, 1000);
 }
 
 function showInstruction() {

@@ -371,6 +371,7 @@ function playGame() {
     document.getElementById("accountMain").textContent = mainWallet;
 }
 
+
 async function startCardSelectionTimer() {
     clearInterval(selectionInterval);
 
@@ -396,11 +397,7 @@ async function startCardSelectionTimer() {
             return;
         }
 
-        selectionTimeLeft--;
-
-        if (selectionTimeLeft < 0) {
-            selectionTimeLeft = 0;
-        }
+        selectionTimeLeft = Math.max(0, selectionTimeLeft - 1);
 
         document.getElementById("selectionTimer").textContent =
             selectionTimeLeft;
@@ -417,6 +414,7 @@ async function startCardSelectionTimer() {
         }
     }, 1000);
 }
+
 
 
 

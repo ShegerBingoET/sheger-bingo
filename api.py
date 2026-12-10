@@ -112,6 +112,7 @@ def tables_status():
 
 
 
+
 @app.get("/current-round")
 def current_round():
     conn = psycopg2.connect(os.environ["DATABASE_URL"])
@@ -124,12 +125,31 @@ def current_round():
                     SELECT pg_advisory_xact_lock(20261207)
                 """)
 
-                # Filannoon yoo xumurame gara drawing ce'uu
+                # Round selection yeroo isaa xumuree kaardii hin qabu yoo ta'e xumuru
                 cur.execute("""
-                    UPDATE game_rounds
+                    UPDATE game_rounds gr
+                    SET status = 'completed',
+                        ended_at = NOW()
+                    WHERE gr.status = 'selection'
+                    AND gr.selection_ends_at <= NOW()
+                    AND NOT EXISTS (
+                        SELECT 1
+                        FROM card_reservations cr
+                        WHERE cr.round_id = gr.id
+                    )
+                """)
+
+                # Round selection yeroo isaa xumuree kaardii qaba yoo ta'e drawing gochuu
+                cur.execute("""
+                    UPDATE game_rounds gr
                     SET status = 'drawing'
-                    WHERE status = 'selection'
-                    AND selection_ends_at <= NOW()
+                    WHERE gr.status = 'selection'
+                    AND gr.selection_ends_at <= NOW()
+                    AND EXISTS (
+                        SELECT 1
+                        FROM card_reservations cr
+                        WHERE cr.round_id = gr.id
+                    )
                 """)
 
                 # Round hojii irra jiru barbaaduu
@@ -171,6 +191,7 @@ def current_round():
 
     finally:
         conn.close()
+
         
  
 

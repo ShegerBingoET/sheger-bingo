@@ -370,13 +370,25 @@ function playGame() {
     document.getElementById("accountPlay").textContent = playWallet;
     document.getElementById("accountMain").textContent = mainWallet;
 }
-function startCardSelectionTimer() {
-    clearInterval(selectionInterval); 
 
-    selectionTimeLeft = 60;
+async function startCardSelectionTimer() {
+    clearInterval(selectionInterval);
+
     cardsConfirmed = false;
 
-    document.getElementById("selectionTimer").textContent = 60;
+    const round = await loadCurrentRound();
+
+    if (!round || round.status !== "selection") {
+        document.getElementById("result").textContent =
+            "Card selection is not available.";
+        return;
+    }
+
+    currentRoundId = round.round_id;
+    selectionTimeLeft = round.seconds_left;
+
+    document.getElementById("selectionTimer").textContent =
+        selectionTimeLeft;
 
     selectionInterval = setInterval(function () {
         if (cardsConfirmed) {
@@ -385,6 +397,10 @@ function startCardSelectionTimer() {
         }
 
         selectionTimeLeft--;
+
+        if (selectionTimeLeft < 0) {
+            selectionTimeLeft = 0;
+        }
 
         document.getElementById("selectionTimer").textContent =
             selectionTimeLeft;
@@ -401,6 +417,7 @@ function startCardSelectionTimer() {
         }
     }, 1000);
 }
+
 
 
 async function confirmCards() {
@@ -428,6 +445,8 @@ async function confirmCards() {
             round.seconds_left <= 0) {
             throw new Error("Card selection is closed!");
         }
+
+        currentRoundId = round.round_id;
 
         const response = await fetch(
             API_BASE_URL + "/reserve-cards",
@@ -485,6 +504,8 @@ startBingoDraw();
             error.message;
 
         console.error("Card reservation error:", error);
+        // Backend irratti haala round haaromsuu
+        await fetch(API_BASE_URL + "/current-round");
     }
 }
 
@@ -685,11 +706,12 @@ function startBingoDraw() {
         return;
     }
 
-    drawInterval = setInterval(async function () {
+    
+drawInterval = setInterval(async function () {
     try {
 
-        // Round yeroo ammaa haaromsuu
-        await loadCurrentRound();
+        // Backend irratti round haaromsuu
+        await fetch(API_BASE_URL + "/current-round");
 
         // Backend irraa lakkoofsa haaraa akka ba'u gaafachuu
         await fetch(
@@ -702,6 +724,7 @@ function startBingoDraw() {
             API_BASE_URL + "/round/" +
             currentRoundId + "/drawn-numbers"
         );
+
 
             if (!response.ok) {
                 throw new Error("Could not load drawn numbers");

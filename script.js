@@ -872,6 +872,13 @@ async function showWinnerPage() {
 
             winnerList.appendChild(item);
         });
+        const cardInfo = document.createElement("h2");
+
+            cardInfo.textContent =
+              "🏆 Winning Cartela(s): " +
+              data.winners.map(winner => winner.card_number).join(", ");
+
+        winningCard.appendChild(cardInfo);
 
         showPage("winnerPage");
 

@@ -605,43 +605,7 @@ startBingoDraw();
 }
 
 
-function confirmCards() {
-    if (cardsConfirmed) return;
 
-    if (selectedCards.length === 0) {
-        document.getElementById("result").textContent =
-            "No cards selected!";
-        return;
-    }
-
-    cardsConfirmed = true;
-    clearInterval(selectionInterval);
-
-    playerBingoCards = [];
-
-    const cardBox = document.getElementById("bingoCards");
-    cardBox.innerHTML = "";
-
-    selectedCards.forEach(cardNumber => {
-        const card = document.createElement("div");
-        card.className = "bingo-card";
-
-        const cardIndex = playerBingoCards.length;
-
-        card.innerHTML =
-            "<h3>Cartela No: " + cardNumber + "</h3>" +
-            generateBingoCard(cardIndex);
-
-        cardBox.appendChild(card);
-    });
-
-    showPage("bingoPlay");
-
-    document.getElementById("result").textContent =
-        "Bingo game starting...";
-
-    startBingoDraw();
-}
 function buildNumberBoard() {
     const board = document.getElementById("numberBoard");
     board.innerHTML = "";

@@ -12,6 +12,40 @@ from fastapi.middleware.cors import CORSMiddleware
 
 app = FastAPI()
 
+
+# FUNCTION HAARAA AS GALCHI
+def generate_bingo_card(card_number):
+    ranges = [
+        (1, 15),
+        (16, 30),
+        (31, 45),
+        (46, 60),
+        (61, 75)
+    ]
+
+    seed = card_number
+
+    def seeded_random():
+        nonlocal seed
+        seed = (seed * 9301 + 49297) % 233280
+        return seed / 233280
+
+    columns = []
+
+    for start, end in ranges:
+        numbers = []
+
+        while len(numbers) < 5:
+            n = int(seeded_random() * (end - start + 1)) + start
+
+            if n not in numbers:
+                numbers.append(n)
+
+        columns.append(numbers)
+
+    return columns
+
+
 class CardReservationRequest(BaseModel):
     init_data: str
     round_id: int
@@ -22,6 +56,12 @@ class MyCardsRequest(BaseModel):
     init_data: str
     round_id: int
 
+
+class WinnerRequest(BaseModel):
+    init_data: str
+    round_id: int
+    card_number: int
+    win_type: str
 
 
 def verify_telegram(init_data):
@@ -166,6 +206,32 @@ def current_round():
                     )
                 """)
 
+                 # Winner qabu round xumurame yeroo sekondii 4f agarsiisuu
+                cur.execute("""
+                    SELECT gr.id, gr.status, gr.selection_ends_at,
+                           0, 0
+                    FROM game_rounds gr
+                    WHERE gr.status = 'completed'
+                    AND gr.ended_at >= NOW() - INTERVAL '4 seconds'
+                    AND EXISTS (
+                        SELECT 1
+                        FROM game_winners gw
+                        WHERE gw.round_id = gr.id
+                    )
+                    ORDER BY gr.id DESC
+                    LIMIT 1
+                """)
+
+                completed_round = cur.fetchone()
+
+                if completed_round:
+                    return {
+                        "round_id": completed_round[0],
+                        "status": completed_round[1],
+                        "selection_ends_at": completed_round[2].isoformat(),
+                        "seconds_left": completed_round[3],
+                        "first_draw_in": completed_round[4]
+                    }
                 # Round hojii irra jiru barbaaduu
                 cur.execute("""
                     SELECT id, status, selection_ends_at,
@@ -425,6 +491,139 @@ def reserve_cards(request: CardReservationRequest):
     finally:
         conn.close()
 
+@app.post("/submit-winner")
+def submit_winner(request: WinnerRequest):
+    user = verify_telegram(request.init_data)
+
+    if not user:
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid Telegram user"
+        )
+
+    if request.win_type not in ["line", "four_corners"]:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid win type"
+        )
+
+    conn = psycopg2.connect(os.environ["DATABASE_URL"])
+
+    try:
+        with conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT pg_advisory_xact_lock(20261207)"
+                )
+
+                cur.execute("""
+                    SELECT status
+                    FROM game_rounds
+                    WHERE id = %s
+                    FOR UPDATE
+                """, (request.round_id,))
+
+                round_data = cur.fetchone()
+
+                if not round_data or round_data[0] != "drawing":
+                    raise HTTPException(
+                        status_code=400,
+                        detail="Round is not active"
+                    )
+
+                cur.execute("""
+                    SELECT 1
+                    FROM card_reservations
+                    WHERE round_id = %s
+                    AND card_number = %s
+                    AND telegram_user_id = %s
+                """, (
+                    request.round_id,
+                    request.card_number,
+                    user["id"]
+                ))
+
+                if not cur.fetchone():
+                    raise HTTPException(
+                        status_code=403,
+                        detail="You do not own this card"
+                    )
+
+                cur.execute("""
+                    SELECT number
+                    FROM drawn_numbers
+                    WHERE round_id = %s
+                """, (request.round_id,))
+
+                drawn = {row[0] for row in cur.fetchall()}
+
+                columns = generate_bingo_card(request.card_number)
+
+                def marked(row, col):
+                    if row == 2 and col == 2:
+                        return True
+                    return columns[col][row] in drawn
+
+                line_win = any(
+                    all(marked(row, col) for col in range(5))
+                    for row in range(5)
+                ) or any(
+                    all(marked(row, col) for row in range(5))
+                    for col in range(5)
+                ) or all(
+                    marked(i, i) for i in range(5)
+                ) or all(
+                    marked(i, 4 - i) for i in range(5)
+                )
+
+                corners_win = (
+                    marked(0, 0)
+                    and marked(0, 4)
+                    and marked(4, 0)
+                    and marked(4, 4)
+                )
+
+                valid = (
+                    (request.win_type == "line" and line_win)
+                    or (request.win_type == "four_corners" and corners_win)
+                )
+
+                if not valid:
+                    raise HTTPException(
+                        status_code=400,
+                        detail="Winning pattern not completed"
+                    )
+
+                cur.execute("""
+                    INSERT INTO game_winners
+                    (round_id, telegram_user_id, card_number,
+                     win_type, first_name, username)
+                    VALUES (%s, %s, %s, %s, %s, %s)
+                """, (
+                    request.round_id,
+                    user["id"],
+                    request.card_number,
+                    request.win_type,
+                    user.get("first_name", "Player"),
+                    user.get("username")
+                ))
+
+                cur.execute("""
+                    UPDATE game_rounds
+                    SET status = 'completed',
+                        ended_at = NOW()
+                    WHERE id = %s
+                """, (request.round_id,))
+
+                return {
+                    "status": "winner",
+                    "card_number": request.card_number,
+                    "win_type": request.win_type
+                }
+
+    finally:
+        conn.close()
+
 @app.post("/my-cards")
 def get_my_cards(request: MyCardsRequest):
     user = verify_telegram(request.init_data)
@@ -469,6 +668,39 @@ def get_my_cards(request: MyCardsRequest):
     finally:
         conn.close()
 
+@app.get("/round/{round_id}/winners")
+def get_round_winners(round_id: int):
+    conn = psycopg2.connect(os.environ["DATABASE_URL"])
+
+    try:
+        with conn:
+            with conn.cursor() as cur:
+                cur.execute("""
+                    SELECT first_name, username, card_number, win_type, won_at
+                    FROM game_winners
+                    WHERE round_id = %s
+                    ORDER BY won_at
+                """, (round_id,))
+
+                rows = cur.fetchall()
+
+                return {
+                    "round_id": round_id,
+                    "winners": [
+                        {
+                            "first_name": row[0],
+                            "username": row[1],
+                            "card_number": row[2],
+                            "win_type": row[3],
+                            "won_at": row[4].isoformat()
+                        }
+                        for row in rows
+                    ]
+                }
+
+    finally:
+        conn.close()
+
 
 
 def create_tables():
@@ -506,6 +738,24 @@ def create_tables():
             UNIQUE (round_id, number),
             UNIQUE (round_id, draw_order)
         )
+    """)
+
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS game_winners (
+            id SERIAL PRIMARY KEY,
+            round_id INTEGER NOT NULL REFERENCES game_rounds(id),
+            telegram_user_id BIGINT NOT NULL,
+            card_number INTEGER NOT NULL,
+            win_type VARCHAR(30) NOT NULL,
+            won_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            UNIQUE (round_id, telegram_user_id, card_number)
+        )
+    """)
+
+        cur.execute("""
+        ALTER TABLE game_winners
+        ADD COLUMN IF NOT EXISTS first_name TEXT,
+        ADD COLUMN IF NOT EXISTS username TEXT
     """)
 
     conn.commit()

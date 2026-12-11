@@ -7,6 +7,8 @@ let drawTimeout = null;
 let selectionTimeLeft = 60;
 let selectionInterval = null;
 let cardsConfirmed = false;
+let winnerSubmitting = false;
+let winnerPageShowing = false;
 let telegramInitData = "";
 
 if (window.Telegram && window.Telegram.WebApp) {
@@ -25,7 +27,7 @@ async function loadCurrentRound() {
             API_BASE_URL + "/current-round"
         );
 
-if (!response.ok) {
+        if (!response.ok) {
             throw new Error("Could not load current round");
         }
 
@@ -124,12 +126,13 @@ function transferToPlay() {
     document.getElementById("play").textContent = playWallet;
     document.getElementById("accountPlay").textContent = playWallet;
     addTransaction(
-    "TRANSFER",
-    amount + " points moved to Play Wallet"
-);
+        "TRANSFER",
+        amount + " points moved to Play Wallet"
+    );
 
     alert("Transfer successful!");
 }
+
 
 const pages = [
     "menu",
@@ -139,8 +142,10 @@ const pages = [
     "history",
     "instruction",
     "game",
-    "bingoPlay"
+    "bingoPlay",
+    "winnerPage"
 ];
+
 
 function showPage(pageId) {
     pages.forEach(id => {
@@ -361,46 +366,46 @@ for (let i = 1; i <= 600; i++) {
     btn.className = "number";
 
     btn.onclick = function () {
-    if (cardsConfirmed || selectionTimeLeft <= 0) {
-        return;
-    }
-
-    if (selectedCards.includes(i)) {
-        selectedCards = selectedCards.filter(n => n !== i);
-        btn.classList.remove("selected");
-    } else {
-        if (selectedCards.length >= 2) {
-            alert("You can select only 2 cards!");
+        if (cardsConfirmed || selectionTimeLeft <= 0) {
             return;
         }
 
-        selectedCards.push(i);
-        btn.classList.add("selected");
-    }
+        if (selectedCards.includes(i)) {
+            selectedCards = selectedCards.filter(n => n !== i);
+            btn.classList.remove("selected");
+        } else {
+            if (selectedCards.length >= 2) {
+                alert("You can select only 2 cards!");
+                return;
+            }
 
-    document.getElementById("selectedCount").textContent =
-        "Selected: " + selectedCards.length + " / 2";
+            selectedCards.push(i);
+            btn.classList.add("selected");
+        }
 
-    playerBingoCards = [];
+        document.getElementById("selectedCount").textContent =
+            "Selected: " + selectedCards.length + " / 2";
 
-    const previewBox =
-        document.getElementById("selectedCardPreview");
+        playerBingoCards = [];
 
-    previewBox.innerHTML = "";
+        const previewBox =
+            document.getElementById("selectedCardPreview");
 
-    selectedCards.forEach((cardNumber, index) => {
-        const card = document.createElement("div");
-        card.className = "bingo-card";
+        previewBox.innerHTML = "";
 
-        card.innerHTML =
-            "<h3>Cartela No: " + cardNumber + "</h3>" +
-            generateBingoCard(index);
+        selectedCards.forEach((cardNumber, index) => {
+            const card = document.createElement("div");
+            card.className = "bingo-card";
 
-        previewBox.appendChild(card);
-    });
-};
+            card.innerHTML =
+                "<h3>Cartela No: " + cardNumber + "</h3>" +
+                generateBingoCard(index);
 
-cardChoices.appendChild(btn);
+            previewBox.appendChild(card);
+        });
+    };
+
+    cardChoices.appendChild(btn);
 }
 
 const stakeInput = document.getElementById("stakeInput");
@@ -590,11 +595,11 @@ async function confirmCards() {
         showPage("bingoPlay");
 
         document.getElementById("result").textContent =
-    "Cards reserved! Waiting for shared Bingo numbers...";
+            "Cards reserved! Waiting for shared Bingo numbers...";
 
-startBingoDraw();
+        startBingoDraw();
 
-} catch (error) {
+    } catch (error) {
         document.getElementById("result").textContent =
             error.message;
 
@@ -680,63 +685,236 @@ function drawBingoNumber() {
         return;
     }
 }
-function checkBingoWinner() {
-    for (let cardIndex = 0; cardIndex < playerBingoCards.length; cardIndex++) {
+
+async function checkBingoWinner() {
+    if (winnerSubmitting) return false;
+
+    for (
+        let cardIndex = 0;
+        cardIndex < playerBingoCards.length;
+        cardIndex++
+    ) {
         const columns = playerBingoCards[cardIndex];
 
         const marked = (row, col) => {
             if (row === 2 && col === 2) return true;
-
             return drawnNumbers.includes(columns[col][row]);
         };
 
-        let won = false;
+        let lineWin = false;
 
-        // Horizontal lines
+        // 5 Horizontal lines
         for (let row = 0; row < 5; row++) {
-            if ([0, 1, 2, 3, 4].every(col => marked(row, col))) {
-                won = true;
+            if ([0, 1, 2, 3, 4].every(
+                col => marked(row, col)
+            )) {
+                lineWin = true;
             }
         }
 
-        // Vertical lines
+        // 5 Vertical lines
         for (let col = 0; col < 5; col++) {
-            if ([0, 1, 2, 3, 4].every(row => marked(row, col))) {
-                won = true;
+            if ([0, 1, 2, 3, 4].every(
+                row => marked(row, col)
+            )) {
+                lineWin = true;
             }
         }
 
-        // Diagonal lines
-        if ([0, 1, 2, 3, 4].every(i => marked(i, i))) {
-            won = true;
+        // 2 Diagonal lines
+        if ([0, 1, 2, 3, 4].every(
+            i => marked(i, i)
+        )) {
+            lineWin = true;
         }
 
-        if ([0, 1, 2, 3, 4].every(i => marked(i, 4 - i))) {
-            won = true;
+        if ([0, 1, 2, 3, 4].every(
+            i => marked(i, 4 - i)
+        )) {
+            lineWin = true;
         }
 
-        // Four corners
-        if (
+        // Four Corners
+        const cornersWin =
             marked(0, 0) &&
             marked(0, 4) &&
             marked(4, 0) &&
-            marked(4, 4)
-        ) {
-            won = true;
-        }
+            marked(4, 4);
 
-        if (won) {
-            clearInterval(drawInterval);
+        if (!lineWin && !cornersWin) continue;
 
+        winnerSubmitting = true;
+        clearInterval(drawInterval);
+
+        const winType = lineWin ? "line" : "four_corners";
+        const cardNumber = selectedCards[cardIndex];
+
+        try {
             document.getElementById("result").textContent =
-                "🎉 BINGO! You won with Cartela " + selectedCards[cardIndex];
+                "Checking your Bingo result...";
+
+            const response = await fetch(
+                API_BASE_URL + "/submit-winner",
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        init_data: telegramInitData,
+                        round_id: currentRoundId,
+                        card_number: cardNumber,
+                        win_type: winType
+                    })
+                }
+            );
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(
+                    data.detail || "Winner verification failed"
+                );
+            }
+
+            const winnersResponse = await fetch(
+                API_BASE_URL + "/round/" +
+                currentRoundId + "/winners"
+            );
+
+            if (!winnersResponse.ok) {
+                throw new Error("Could not load winners");
+            }
+
+            const winnersData = await winnersResponse.json();
+
+            const winnerList =
+                document.getElementById("winnerList");
+
+            const winningCard =
+                document.getElementById("winningCard");
+
+            winnerList.innerHTML = "";
+            winningCard.innerHTML = "";
+
+            winnersData.winners.forEach(winner => {
+                const item = document.createElement("p");
+
+                item.textContent =
+                    (winner.first_name || "Player") +
+                    " - Cartela No: " +
+                    winner.card_number +
+                    " - " +
+                    winner.win_type;
+
+                winnerList.appendChild(item);
+            });
+
+            const cardInfo = document.createElement("h2");
+            cardInfo.textContent =
+                "🏆 Winning Cartela No: " + cardNumber;
+
+            winningCard.appendChild(cardInfo);
+
+            await showWinnerPage();
 
             return true;
+
+        } catch (error) {
+            winnerSubmitting = false;
+
+            document.getElementById("result").textContent =
+                "Bingo Error: " + error.message;
+
+            console.error("Winner submission error:", error);
+
+            return false;
         }
     }
 
     return false;
 }
+async function showWinnerPage() {
+    if (winnerPageShowing) return;
+
+    winnerPageShowing = true;
+
+    try {
+        const response = await fetch(
+            API_BASE_URL + "/round/" +
+            currentRoundId + "/winners"
+        );
+
+        if (!response.ok) {
+            throw new Error("Could not load winners");
+        }
+
+        const data = await response.json();
+
+        const winnerList =
+            document.getElementById("winnerList");
+
+        const winningCard =
+            document.getElementById("winningCard");
+
+        winnerList.innerHTML = "";
+        winningCard.innerHTML = "";
+
+        data.winners.forEach(winner => {
+            const item = document.createElement("p");
+
+            item.textContent =
+                (winner.first_name || "Player") +
+                " - Cartela No: " +
+                winner.card_number +
+                " - " +
+                winner.win_type;
+
+            winnerList.appendChild(item);
+        });
+        const cardInfo = document.createElement("h2");
+
+            cardInfo.textContent =
+              "🏆 Winning Cartela(s): " +
+              data.winners.map(winner => winner.card_number).join(", ");
+
+        winningCard.appendChild(cardInfo);
+
+        showPage("winnerPage");
+
+        let seconds = 4;
+
+        document.getElementById(
+            "nextGameCountdown"
+        ).textContent = seconds;
+
+        const countdown = setInterval(() => {
+            seconds--;
+
+            document.getElementById(
+                "nextGameCountdown"
+            ).textContent = seconds;
+
+            if (seconds <= 0) {
+                clearInterval(countdown);
+                winnerSubmitting = false;
+                winnerPageShowing = false;
+                showGame();
+            }
+
+        }, 1000);
+
+    } catch (error) {
+        winnerPageShowing = false;
+        winnerSubmitting = false;
+
+        console.error("Winner page error:", error);
+
+        document.getElementById("result").textContent =
+            "Could not load winner information. Please try again.";
+    }
+}
+
 
 
 function startBingoDraw() {
@@ -765,55 +943,61 @@ function startBingoDraw() {
         return;
     }
 
-    
-drawInterval = setInterval(async function () {
-    try {
 
-        // Backend irratti round haaromsuu
-       const roundResponse = await fetch(
-    API_BASE_URL + "/current-round",
-    { cache: "no-store" }
-);
+    drawInterval = setInterval(async function () {
+        try {
 
-if (!roundResponse.ok) {
-    throw new Error("Could not load current round");
-}
+            // Backend irratti round haaromsuu
+            const roundResponse = await fetch(
+                API_BASE_URL + "/current-round",
+                { cache: "no-store" }
+            );
 
-const roundData = await roundResponse.json();
+            if (!roundResponse.ok) {
+                throw new Error("Could not load current round");
+            }
 
-currentRoundId = roundData.round_id;
+            const roundData = await roundResponse.json();
 
-if (roundData.status !== "drawing") {
-    document.getElementById("result").textContent =
-        "Waiting for drawing to start...";
-    return;
-}
+            currentRoundId = roundData.round_id;
 
-        // Backend irraa lakkoofsa haaraa akka ba'u gaafachuu
-       const drawResponse = await fetch(
-    API_BASE_URL + "/draw-number/" + currentRoundId,
-    { method: "POST" }
-);
+            if (roundData.status === "completed") {
+                clearInterval(drawInterval);
+                await showWinnerPage();
+                return;
+            }
 
-const drawData = await drawResponse.json();
+            if (roundData.status !== "drawing") {
+                document.getElementById("result").textContent =
+                    "Waiting for drawing to start...";
+                return;
+            }
 
-console.log("BINGO DRAW RESPONSE:", drawData);
+            // Backend irraa lakkoofsa haaraa akka ba'u gaafachuu
+            const drawResponse = await fetch(
+                API_BASE_URL + "/draw-number/" + currentRoundId,
+                { method: "POST" }
+            );
 
-if (!drawResponse.ok) {
-    throw new Error(
-        drawData.detail || "Bingo drawing failed"
-    );
-}
+            const drawData = await drawResponse.json();
 
-if (drawData.status === "not_drawing") {
-    console.log("Round is not in drawing status");
-}
+            console.log("BINGO DRAW RESPONSE:", drawData);
 
-        // Lakkoofsota ba'an database irraa dubbisuu
-        const response = await fetch(
-            API_BASE_URL + "/round/" +
-            currentRoundId + "/drawn-numbers"
-        );
+            if (!drawResponse.ok) {
+                throw new Error(
+                    drawData.detail || "Bingo drawing failed"
+                );
+            }
+
+            if (drawData.status === "not_drawing") {
+                console.log("Round is not in drawing status");
+            }
+
+            // Lakkoofsota ba'an database irraa dubbisuu
+            const response = await fetch(
+                API_BASE_URL + "/round/" +
+                currentRoundId + "/drawn-numbers"
+            );
 
 
             if (!response.ok) {
@@ -856,8 +1040,7 @@ if (drawData.status === "not_drawing") {
                         cell.classList.add("called");
                     }
                 });
-
-                if (checkBingoWinner()) {
+                if (await checkBingoWinner()) {
                     clearInterval(drawInterval);
                     return;
                 }
@@ -867,13 +1050,13 @@ if (drawData.status === "not_drawing") {
                 clearInterval(drawInterval);
             }
 
-       } catch (error) {
+        } catch (error) {
             document.getElementById("result").textContent =
-          "Bingo Error: " + error.message;
+                "Bingo Error: " + error.message;
 
-          console.error("Bingo draw error:", error);
-}
-   }, 1000);
+            console.error("Bingo draw error:", error);
+        }
+    }, 1000);
 }
 
 function showInstruction() {

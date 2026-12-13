@@ -150,6 +150,8 @@
 
 
 <!-- BINGO PLAY PAGE -->
+
+
 <section id="bingoPlay" style="display:none;">
 
     <button onclick="showMenu()">⬅ BACK TO MENU</button>
@@ -182,51 +184,59 @@
 
     <div class="bingo-layout">
 
-    <!-- LEFT: NUMBER BOARD -->
-    <div class="number-panel">
-        <h3>NUMBER BOARD (1–75)</h3>
-        <div id="numberBoard"></div>
-    </div>
-
-    <!-- RIGHT: LAST NUMBER AND CARDS -->
-    <div class="game-side">
-
-        <div class="last-number-panel">
-            <h3>LAST NUMBER</h3>
-            <h1 id="currentNumber">---</h1>
-            <div id="recentNumbers"></div>
+        <div class="number-panel">
+            <h3>NUMBER BOARD (1–75)</h3>
+            <div id="numberBoard"></div>
         </div>
 
-        <h3>MY BINGO CARDS</h3>
-        <div id="bingoCards"></div>
+        <div class="game-side">
 
+            <div class="last-number-panel">
+                <h3>LAST NUMBER</h3>
+                <h1 id="currentNumber">---</h1>
+                <div id="recentNumbers"></div>
+            </div>
+
+            <h3>MY BINGO CARDS</h3>
+            <div id="bingoCards"></div>
+
+        </div>
     </div>
-
-</div>
-
-    <button onclick="showMenu()">LEAVE GAME</button>
-    <button onclick="refreshGame()">REFRESH</button>
-
-    <button onclick="toggleAutomatic()" id="autoButton">
-        AUTOMATIC: OFF
-    </button>
-
-</section>
-
-<h3>MY BINGO CARDS</h3>
-<div id="bingoCards"></div>
 
     <h3 id="result">Waiting for game...</h3>
 
     <button onclick="showMenu()">LEAVE GAME</button>
     <button onclick="refreshGame()">REFRESH</button>
+
     <button onclick="toggleAutomatic()" id="autoButton">
         AUTOMATIC: OFF
     </button>
 
 </section>
 
-<script src="script.js"></script>
+<!-- WINNER PAGE -->
+<section id="winnerPage" style="display:none;">
 
+    <h1>🏆 BINGO!</h1>
+
+    <h2>🎉 WE HAVE WINNER!</h2>
+
+    <div id="winnerList">
+        <!-- Winner names will appear here -->
+    </div>
+
+    <div id="winningCard">
+        <!-- Winning card will appear here -->
+    </div>
+
+    <h3>
+        Next game starts in
+        <span id="nextGameCountdown">4</span>s
+    </h3>
+
+</section>
+
+<script src="script.js"></script>
 </body>
 </html>
+

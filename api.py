@@ -206,19 +206,19 @@ def current_round():
                     )
                 """)
 
-                 # Winner qabu round xumurame yeroo sekondii 4f agarsiisuu
+                # Winner qabu round xumurame sekondii 4f agarsiisuu
                 cur.execute("""
-                    SELECT gr.id, gr.status, gr.selection_ends_at,
+                    SELECT id, status, selection_ends_at,
                            0, 0
-                    FROM game_rounds gr
-                    WHERE gr.status = 'completed'
-                    AND gr.ended_at >= NOW() - INTERVAL '4 seconds'
+                    FROM game_rounds
+                    WHERE status = 'completed'
+                    AND ended_at >= NOW() - INTERVAL '4 seconds'
                     AND EXISTS (
                         SELECT 1
-                        FROM game_winners gw
-                        WHERE gw.round_id = gr.id
+                        FROM game_winners
+                        WHERE game_winners.round_id = game_rounds.id
                     )
-                    ORDER BY gr.id DESC
+                    ORDER BY id DESC
                     LIMIT 1
                 """)
 
@@ -232,14 +232,21 @@ def current_round():
                         "seconds_left": completed_round[3],
                         "first_draw_in": completed_round[4]
                     }
+
                 # Round hojii irra jiru barbaaduu
                 cur.execute("""
                     SELECT id, status, selection_ends_at,
-                           GREATEST(0, EXTRACT(EPOCH FROM
-                           (selection_ends_at - NOW())))::INTEGER,
-                           GREATEST(0, EXTRACT(EPOCH FROM
-                           (selection_ends_at + INTERVAL '4 seconds'
-                           - NOW())))::INTEGER
+                           GREATEST(
+                               0,
+                               EXTRACT(EPOCH FROM
+                               (selection_ends_at - NOW()))
+                           )::INTEGER,
+                           GREATEST(
+                               0,
+                               EXTRACT(EPOCH FROM
+                               (selection_ends_at + INTERVAL '4 seconds'
+                               - NOW()))
+                           )::INTEGER
                     FROM game_rounds
                     WHERE status IN ('selection', 'drawing')
                     ORDER BY id DESC
@@ -254,8 +261,11 @@ def current_round():
                         INSERT INTO game_rounds (selection_ends_at)
                         VALUES (NOW() + INTERVAL '60 seconds')
                         RETURNING id, status, selection_ends_at,
-                        GREATEST(0, EXTRACT(EPOCH FROM
-                        (selection_ends_at - NOW())))::INTEGER,
+                        GREATEST(
+                            0,
+                            EXTRACT(EPOCH FROM
+                            (selection_ends_at - NOW()))
+                        )::INTEGER,
                         0
                     """)
 
@@ -752,7 +762,7 @@ def create_tables():
         )
     """)
 
-        cur.execute("""
+    cur.execute("""
         ALTER TABLE game_winners
         ADD COLUMN IF NOT EXISTS first_name TEXT,
         ADD COLUMN IF NOT EXISTS username TEXT

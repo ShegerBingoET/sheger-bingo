@@ -7,6 +7,8 @@ let drawTimeout = null;
 let selectionTimeLeft = 60;
 let selectionInterval = null;
 let cardsConfirmed = false;
+let cardsReserved = false;
+let reservationInProgress = false;
 let winnerSubmitting = false;
 let winnerPageShowing = false;
 let telegramInitData = "";
@@ -478,6 +480,8 @@ async function startCardSelectionTimer() {
     clearInterval(selectionInterval);
 
     cardsConfirmed = false;
+    cardsReserved = false;
+    reservationInProgress = false;
 
     const round = await loadCurrentRound();
 
@@ -493,27 +497,45 @@ async function startCardSelectionTimer() {
     document.getElementById("selectionTimer").textContent =
         selectionTimeLeft;
 
-    selectionInterval = setInterval(function () {
-        if (cardsConfirmed) {
-            clearInterval(selectionInterval);
-            return;
-        }
+    selectionInterval = setInterval(async function () {
 
-        selectionTimeLeft = Math.max(0, selectionTimeLeft - 1);
+        selectionTimeLeft = Math.max(
+            0,
+            selectionTimeLeft - 1
+        );
 
         document.getElementById("selectionTimer").textContent =
             selectionTimeLeft;
 
+        // Sekondii 8 yeroo hafetti Cartela reserve godha
+        if (
+            selectionTimeLeft <= 8 &&
+            selectedCards.length > 0 &&
+            !cardsReserved &&
+            !reservationInProgress
+        ) {
+            await confirmCards();
+        }
+
+        // Timer 0 ga'e booda gara Bingo Play ce'a
         if (selectionTimeLeft <= 0) {
+
+            if (reservationInProgress) {
+                document.getElementById("result").textContent =
+                    "Finishing card reservation...";
+                return;
+            }
+
             clearInterval(selectionInterval);
 
-            if (selectedCards.length > 0) {
-                confirmCards();
+            if (cardsReserved) {
+                openBingoPlayAfterSelection();
             } else {
                 document.getElementById("result").textContent =
-                    "No cards selected. Please return to the menu.";
+                    "Cards could not be reserved. Please try again.";
             }
         }
+
     }, 1000);
 }
 
@@ -521,11 +543,12 @@ async function startCardSelectionTimer() {
 
 
 async function confirmCards() {
-    if (cardsConfirmed) return;
+
+    if (cardsReserved || reservationInProgress) {
+        return;
+    }
 
     if (selectedCards.length === 0) {
-        document.getElementById("result").textContent =
-            "No cards selected!";
         return;
     }
 
@@ -535,18 +558,22 @@ async function confirmCards() {
         return;
     }
 
+    reservationInProgress = true;
+
     document.getElementById("result").textContent =
         "Reserving your cards...";
 
     try {
         const round = await loadCurrentRound();
 
-        if (!round || round.status !== "selection" ||
-            round.seconds_left <= 0) {
+        if (
+            !round ||
+            round.status !== "selection" ||
+            round.seconds_left <= 0 ||
+            round.round_id !== currentRoundId
+        ) {
             throw new Error("Card selection is closed!");
         }
-
-        currentRoundId = round.round_id;
 
         const response = await fetch(
             API_BASE_URL + "/reserve-cards",
@@ -557,7 +584,7 @@ async function confirmCards() {
                 },
                 body: JSON.stringify({
                     init_data: telegramInitData,
-                    round_id: round.round_id,
+                    round_id: currentRoundId,
                     card_numbers: selectedCards
                 })
             }
@@ -571,42 +598,54 @@ async function confirmCards() {
             );
         }
 
+        cardsReserved = true;
         cardsConfirmed = true;
-        clearInterval(selectionInterval);
-
-        playerBingoCards = [];
-
-        const cardBox =
-            document.getElementById("bingoCards");
-
-        cardBox.innerHTML = "";
-
-        selectedCards.forEach((cardNumber, index) => {
-            const card = document.createElement("div");
-            card.className = "bingo-card";
-
-            card.innerHTML =
-                "<h3>Cartela No: " + cardNumber + "</h3>" +
-                generateBingoCard(index);
-
-            cardBox.appendChild(card);
-        });
-
-        showPage("bingoPlay");
 
         document.getElementById("result").textContent =
-            "Cards reserved! Waiting for shared Bingo numbers...";
-
-        startBingoDraw();
+            "Cards reserved successfully!";
 
     } catch (error) {
+
         document.getElementById("result").textContent =
             error.message;
 
         console.error("Card reservation error:", error);
-        // Backend irratti haala round haaromsuu
-        await fetch(API_BASE_URL + "/current-round");
+
+    } finally {
+        reservationInProgress = false;
     }
+}
+function openBingoPlayAfterSelection() {
+
+    playerBingoCards = [];
+
+    const cardBox =
+        document.getElementById("bingoCards");
+
+    cardBox.innerHTML = "";
+
+    selectedCards.forEach((cardNumber, index) => {
+
+        const card = document.createElement("div");
+
+        card.className = "bingo-card";
+
+        card.innerHTML =
+            "<h3>Cartela No: " + cardNumber + "</h3>" +
+            generateBingoCard(index);
+
+        cardBox.appendChild(card);
+    });
+
+    document.getElementById("cardSelection").style.display =
+        "none";
+
+    showPage("bingoPlay");
+
+    document.getElementById("result").textContent =
+        "Waiting for shared Bingo numbers...";
+
+    startBingoDraw();
 }
 
 

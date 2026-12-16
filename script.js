@@ -203,16 +203,80 @@ async function showGame() {
 
         currentRoundId = round.round_id;
 
-        if (round.status === "selection") {
-            document.getElementById("result").textContent =
-                "Choose your Cartela";
 
-            document.getElementById("selectionTimer").textContent =
-                round.seconds_left;
+       if (round.status === "selection") {
 
-            startCardSelectionTimer();
-            return;
+          // Reservation haaraa jalqabuu
+          cardsReserved = false;
+          cardsConfirmed = false;
+          reservationInProgress = false;
+
+        // Cartela duraan reserve ta'e barbaaduu
+      const response = await fetch(
+        API_BASE_URL + "/my-cards",
+        {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                init_data: telegramInitData,
+                round_id: currentRoundId
+            })
         }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+        throw new Error(
+            data.detail || "Could not check reserved cards."
+        );
+    }
+
+    if (!Array.isArray(data.card_numbers)) {
+        throw new Error("Invalid card data.");
+    }
+
+    // Yoo Cartela duraan reserve ta'e jiraate
+    if (data.card_numbers.length > 0) {
+        selectedCards = data.card_numbers;
+        cardsReserved = true;
+        cardsConfirmed = true;
+
+        document.getElementById("selectedCount").textContent =
+            "Reserved: " + selectedCards.length + " / 2";
+
+        const previewBox =
+            document.getElementById("selectedCardPreview");
+
+        previewBox.innerHTML = "";
+
+        selectedCards.forEach((cardNumber, index) => {
+            const card = document.createElement("div");
+            card.className = "bingo-card";
+
+            card.innerHTML =
+                "<h3>Cartela No: " + cardNumber + "</h3>" +
+                generateBingoCard(index);
+
+            previewBox.appendChild(card);
+        });
+
+        document.getElementById("result").textContent =
+            "Your Cartela is already reserved.";
+    } else {
+        document.getElementById("result").textContent =
+            "Choose your Cartela";
+    }
+
+    document.getElementById("selectionTimer").textContent =
+        round.seconds_left;
+
+    startCardSelectionTimer();
+    return;
+}
+
 
         if (round.status === "drawing") {
             const response = await fetch(API_BASE_URL + "/my-cards", {
@@ -476,12 +540,9 @@ function playGame() {
 }
 
 
+
 async function startCardSelectionTimer() {
     clearInterval(selectionInterval);
-
-    cardsConfirmed = false;
-    cardsReserved = false;
-    reservationInProgress = false;
 
     const round = await loadCurrentRound();
 
@@ -497,29 +558,33 @@ async function startCardSelectionTimer() {
     document.getElementById("selectionTimer").textContent =
         selectionTimeLeft;
 
-    selectionInterval = setInterval(async function () {
+    selectionInterval = setInterval(function () {
 
-        selectionTimeLeft = Math.max(
-            0,
-            selectionTimeLeft - 1
-        );
+        if (cardsReserved) {
+            if (selectionTimeLeft > 0) {
+                selectionTimeLeft--;
+                document.getElementById("selectionTimer").textContent =
+                    selectionTimeLeft;
+            }
+        } else {
+            selectionTimeLeft = Math.max(
+                0,
+                selectionTimeLeft - 1
+            );
 
-        document.getElementById("selectionTimer").textContent =
-            selectionTimeLeft;
+            document.getElementById("selectionTimer").textContent =
+                selectionTimeLeft;
 
-        // Sekondii 8 yeroo hafetti Cartela reserve godha
-        if (
-            selectionTimeLeft <= 8 &&
-            selectedCards.length > 0 &&
-            !cardsReserved &&
-            !reservationInProgress
-        ) {
-            await confirmCards();
+            if (
+                selectionTimeLeft <= 8 &&
+                selectedCards.length > 0 &&
+                !reservationInProgress
+            ) {
+                confirmCards();
+            }
         }
 
-        // Timer 0 ga'e booda gara Bingo Play ce'a
         if (selectionTimeLeft <= 0) {
-
             if (reservationInProgress) {
                 document.getElementById("result").textContent =
                     "Finishing card reservation...";
@@ -542,8 +607,9 @@ async function startCardSelectionTimer() {
 
 
 
-async function confirmCards() {
 
+
+async function confirmCards() {
     if (cardsReserved || reservationInProgress) {
         return;
     }
@@ -560,21 +626,16 @@ async function confirmCards() {
 
     reservationInProgress = true;
 
+    // Round ID yeroo filannoo qabame sana
+    const reservationRoundId = currentRoundId;
+
+    // Cartela filatame yeroo request erguu jijjiiramuu irraa eegu
+    const cardsToReserve = [...selectedCards];
+
     document.getElementById("result").textContent =
         "Reserving your cards...";
 
     try {
-        const round = await loadCurrentRound();
-
-        if (
-            !round ||
-            round.status !== "selection" ||
-            round.seconds_left <= 0 ||
-            round.round_id !== currentRoundId
-        ) {
-            throw new Error("Card selection is closed!");
-        }
-
         const response = await fetch(
             API_BASE_URL + "/reserve-cards",
             {
@@ -584,8 +645,8 @@ async function confirmCards() {
                 },
                 body: JSON.stringify({
                     init_data: telegramInitData,
-                    round_id: currentRoundId,
-                    card_numbers: selectedCards
+                    round_id: reservationRoundId,
+                    card_numbers: cardsToReserve
                 })
             }
         );
@@ -605,7 +666,6 @@ async function confirmCards() {
             "Cards reserved successfully!";
 
     } catch (error) {
-
         document.getElementById("result").textContent =
             error.message;
 
@@ -615,6 +675,7 @@ async function confirmCards() {
         reservationInProgress = false;
     }
 }
+
 function openBingoPlayAfterSelection() {
 
     playerBingoCards = [];
@@ -998,7 +1059,20 @@ function startBingoDraw() {
 
             const roundData = await roundResponse.json();
 
-            currentRoundId = roundData.round_id;
+            console.log(
+                "ROUND CHECK:",
+                "currentRoundId =", currentRoundId,
+                "backendRoundId =", roundData.round_id,
+                "status =", roundData.status
+            );
+
+            if (roundData.round_id !== currentRoundId) {
+                console.log(
+                    "Waiting for reserved round:",
+                    currentRoundId
+                );
+                return;
+            }
 
             if (roundData.status === "completed") {
                 clearInterval(drawInterval);

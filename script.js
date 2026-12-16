@@ -172,25 +172,9 @@ function showMenu() {
 }
 
 
+
 async function showGame() {
-    showPage("game");
-
-    selectedCards = [];
-    playerBingoCards = [];
-    drawnNumbers = [];
-    cardsConfirmed = false;
-
     clearInterval(selectionInterval);
-
-    document.getElementById("bingoCards").innerHTML = "";
-    document.getElementById("selectedCardPreview").innerHTML = "";
-    document.getElementById("cardSelection").style.display = "block";
-    document.getElementById("selectedCount").textContent = "Selected: 0 / 2";
-    document.getElementById("selectionTimer").textContent = "0";
-
-    document.querySelectorAll("#cardChoices button").forEach(btn => {
-        btn.classList.remove("selected");
-    });
 
     document.getElementById("result").textContent = "Loading game...";
 
@@ -203,92 +187,103 @@ async function showGame() {
 
         currentRoundId = round.round_id;
 
+        selectedCards = [];
+        playerBingoCards = [];
+        drawnNumbers = [];
+        cardsConfirmed = false;
 
-       if (round.status === "selection") {
+        if (round.status === "selection") {
+            showPage("game");
 
-          // Reservation haaraa jalqabuu
-          cardsReserved = false;
-          cardsConfirmed = false;
-          reservationInProgress = false;
+            cardsReserved = false;
+            reservationInProgress = false;
 
-        // Cartela duraan reserve ta'e barbaaduu
-      const response = await fetch(
-        API_BASE_URL + "/my-cards",
-        {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify({
-                init_data: telegramInitData,
-                round_id: currentRoundId
-            })
+            document.getElementById("bingoCards").innerHTML = "";
+            document.getElementById("selectedCardPreview").innerHTML = "";
+            document.getElementById("cardSelection").style.display = "block";
+            document.getElementById("selectedCount").textContent = "Selected: 0 / 2";
+            document.getElementById("selectionTimer").textContent =
+                round.seconds_left;
+
+            document.querySelectorAll("#cardChoices button").forEach(btn => {
+                btn.classList.remove("selected");
+            });
+
+            const response = await fetch(
+                API_BASE_URL + "/my-cards",
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        init_data: telegramInitData,
+                        round_id: currentRoundId
+                    })
+                }
+            );
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(
+                    data.detail || "Could not check reserved cards."
+                );
+            }
+
+            if (!Array.isArray(data.card_numbers)) {
+                throw new Error("Invalid card data.");
+            }
+
+            if (data.card_numbers.length > 0) {
+                selectedCards = data.card_numbers;
+                cardsReserved = true;
+                cardsConfirmed = true;
+
+                document.getElementById("selectedCount").textContent =
+                    "Reserved: " + selectedCards.length + " / 2";
+
+                const previewBox =
+                    document.getElementById("selectedCardPreview");
+
+                previewBox.innerHTML = "";
+
+                selectedCards.forEach((cardNumber, index) => {
+                    const card = document.createElement("div");
+                    card.className = "bingo-card";
+
+                    card.innerHTML =
+                        "<h3>Cartela No: " + cardNumber + "</h3>" +
+                        generateBingoCard(index);
+
+                    previewBox.appendChild(card);
+                });
+
+                document.getElementById("result").textContent =
+                    "Your Cartela is already reserved.";
+            } else {
+                document.getElementById("result").textContent =
+                    "Choose your Cartela";
+            }
+
+            startCardSelectionTimer();
+            return;
         }
-    );
-
-    const data = await response.json();
-
-    if (!response.ok) {
-        throw new Error(
-            data.detail || "Could not check reserved cards."
-        );
-    }
-
-    if (!Array.isArray(data.card_numbers)) {
-        throw new Error("Invalid card data.");
-    }
-
-    // Yoo Cartela duraan reserve ta'e jiraate
-    if (data.card_numbers.length > 0) {
-        selectedCards = data.card_numbers;
-        cardsReserved = true;
-        cardsConfirmed = true;
-
-        document.getElementById("selectedCount").textContent =
-            "Reserved: " + selectedCards.length + " / 2";
-
-        const previewBox =
-            document.getElementById("selectedCardPreview");
-
-        previewBox.innerHTML = "";
-
-        selectedCards.forEach((cardNumber, index) => {
-            const card = document.createElement("div");
-            card.className = "bingo-card";
-
-            card.innerHTML =
-                "<h3>Cartela No: " + cardNumber + "</h3>" +
-                generateBingoCard(index);
-
-            previewBox.appendChild(card);
-        });
-
-        document.getElementById("result").textContent =
-            "Your Cartela is already reserved.";
-    } else {
-        document.getElementById("result").textContent =
-            "Choose your Cartela";
-    }
-
-    document.getElementById("selectionTimer").textContent =
-        round.seconds_left;
-
-    startCardSelectionTimer();
-    return;
-}
-
 
         if (round.status === "drawing") {
-            const response = await fetch(API_BASE_URL + "/my-cards", {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify({
-                    init_data: telegramInitData,
-                    round_id: currentRoundId
-                })
-            });
+            const response = await fetch(
+                API_BASE_URL + "/my-cards",
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        init_data: telegramInitData,
+                        round_id: currentRoundId
+                    })
+                }
+            );
 
             const data = await response.json();
 
@@ -309,12 +304,14 @@ async function showGame() {
             selectedCards = data.card_numbers;
 
             if (selectedCards.length === 0) {
+                showPage("game");
                 document.getElementById("result").textContent =
                     "You have no reserved cards in this round.";
                 return;
             }
 
             cardsConfirmed = true;
+            cardsReserved = true;
 
             const cardBox = document.getElementById("bingoCards");
             cardBox.innerHTML = "";
@@ -341,12 +338,14 @@ async function showGame() {
             return;
         }
 
+        showPage("game");
         document.getElementById("result").textContent =
             "No active game round.";
 
     } catch (error) {
         console.error("Game restore error:", error);
 
+        showPage("game");
         document.getElementById("result").textContent =
             error.message;
     }

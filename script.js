@@ -302,12 +302,21 @@ async function showGame() {
 
             currentRoundId = data.round_id;
             selectedCards = data.card_numbers;
-
             if (selectedCards.length === 0) {
-                showPage("game");
-                document.getElementById("result").textContent =
-                    "You have no reserved cards in this round.";
-                return;
+               cardsConfirmed = false;
+               cardsReserved = false;
+
+               document.getElementById("bingoCards").innerHTML = "";
+               document.getElementById("cardSelection").style.display = "none";
+               document.getElementById("spectatorNotice").style.display = "block";
+
+               showPage("bingoPlay");
+
+               document.getElementById("result").textContent =
+                   "👀 Watching Only — You are watching this Bingo round.";
+
+               startBingoDraw();
+               return;
             }
 
             cardsConfirmed = true;
@@ -328,6 +337,7 @@ async function showGame() {
             });
 
             document.getElementById("cardSelection").style.display = "none";
+            document.getElementById("spectatorNotice").style.display = "none";
 
             showPage("bingoPlay");
 
@@ -788,150 +798,35 @@ function drawBingoNumber() {
 async function checkBingoWinner() {
     if (winnerSubmitting) return false;
 
-    for (
-        let cardIndex = 0;
-        cardIndex < playerBingoCards.length;
-        cardIndex++
-    ) {
-        const columns = playerBingoCards[cardIndex];
+    try {
+        const response = await fetch(
+            API_BASE_URL + "/current-round",
+            { cache: "no-store" }
+        );
 
-        const marked = (row, col) => {
-            if (row === 2 && col === 2) return true;
-            return drawnNumbers.includes(columns[col][row]);
-        };
-
-        let lineWin = false;
-
-        // 5 Horizontal lines
-        for (let row = 0; row < 5; row++) {
-            if ([0, 1, 2, 3, 4].every(
-                col => marked(row, col)
-            )) {
-                lineWin = true;
-            }
+        if (!response.ok) {
+            throw new Error("Could not check round status");
         }
 
-        // 5 Vertical lines
-        for (let col = 0; col < 5; col++) {
-            if ([0, 1, 2, 3, 4].every(
-                row => marked(row, col)
-            )) {
-                lineWin = true;
-            }
-        }
+        const roundData = await response.json();
 
-        // 2 Diagonal lines
-        if ([0, 1, 2, 3, 4].every(
-            i => marked(i, i)
-        )) {
-            lineWin = true;
-        }
-
-        if ([0, 1, 2, 3, 4].every(
-            i => marked(i, 4 - i)
-        )) {
-            lineWin = true;
-        }
-
-        // Four Corners
-        const cornersWin =
-            marked(0, 0) &&
-            marked(0, 4) &&
-            marked(4, 0) &&
-            marked(4, 4);
-
-        if (!lineWin && !cornersWin) continue;
-
-        winnerSubmitting = true;
-        clearInterval(drawInterval);
-
-        const winType = lineWin ? "line" : "four_corners";
-        const cardNumber = selectedCards[cardIndex];
-
-        try {
-            document.getElementById("result").textContent =
-                "Checking your Bingo result...";
-
-            const response = await fetch(
-                API_BASE_URL + "/submit-winner",
-                {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json"
-                    },
-                    body: JSON.stringify({
-                        init_data: telegramInitData,
-                        round_id: currentRoundId,
-                        card_number: cardNumber,
-                        win_type: winType
-                    })
-                }
-            );
-
-            const data = await response.json();
-
-            if (!response.ok) {
-                throw new Error(
-                    data.detail || "Winner verification failed"
-                );
-            }
-
-            const winnersResponse = await fetch(
-                API_BASE_URL + "/round/" +
-                currentRoundId + "/winners"
-            );
-
-            if (!winnersResponse.ok) {
-                throw new Error("Could not load winners");
-            }
-
-            const winnersData = await winnersResponse.json();
-
-            const winnerList =
-                document.getElementById("winnerList");
-
-            const winningCard =
-                document.getElementById("winningCard");
-
-            winnerList.innerHTML = "";
-            winningCard.innerHTML = "";
-
-            winnersData.winners.forEach(winner => {
-                const item = document.createElement("p");
-
-                item.textContent =
-                    (winner.first_name || "Player") +
-                    " - Cartela No: " +
-                    winner.card_number +
-                    " - " +
-                    winner.win_type;
-
-                winnerList.appendChild(item);
-            });
-
-            const cardInfo = document.createElement("h2");
-            cardInfo.textContent =
-                "🏆 Winning Cartela No: " + cardNumber;
-
-            winningCard.appendChild(cardInfo);
+        if (
+            roundData.round_id === currentRoundId &&
+            roundData.status === "completed"
+        ) {
+            winnerSubmitting = true;
+            clearInterval(drawInterval);
 
             await showWinnerPage();
-
             return true;
-
-        } catch (error) {
-            winnerSubmitting = false;
-
-            document.getElementById("result").textContent =
-                "Bingo Error: " + error.message;
-
-            console.error("Winner submission error:", error);
-
-            return false;
         }
-    }
 
-    return false;
+        return false;
+
+    } catch (error) {
+        console.error("Winner check error:", error);
+        return false;
+    }
 }
 async function showWinnerPage() {
     if (winnerPageShowing) return;
@@ -959,25 +854,118 @@ async function showWinnerPage() {
         winnerList.innerHTML = "";
         winningCard.innerHTML = "";
 
+        if (!data.winners || data.winners.length === 0) {
+            throw new Error("No winners found");
+        }
+
+        const title = document.createElement("h2");
+
+        title.textContent =
+            data.winners.length === 1
+                ? "🏆 1 Player Won!"
+                : "🏆 " + data.winners.length + " Players Won!";
+
+        winnerList.appendChild(title);
+
         data.winners.forEach(winner => {
             const item = document.createElement("p");
 
             item.textContent =
                 (winner.first_name || "Player") +
                 " - Cartela No: " +
-                winner.card_number +
-                " - " +
-                winner.win_type;
+                winner.card_number;
 
             winnerList.appendChild(item);
         });
-        const cardInfo = document.createElement("h2");
 
-            cardInfo.textContent =
-              "🏆 Winning Cartela(s): " +
-              data.winners.map(winner => winner.card_number).join(", ");
+        const drawnResponse = await fetch(
+            API_BASE_URL + "/round/" +
+            currentRoundId + "/drawn-numbers"
+        );
 
-        winningCard.appendChild(cardInfo);
+        if (!drawnResponse.ok) {
+            throw new Error("Could not load drawn numbers");
+        }
+
+        const drawnData = await drawnResponse.json();
+
+        const drawn = drawnData.drawn_numbers.map(
+            item => item.number
+        );
+
+        const cardNumber = data.winners[0].card_number;
+
+        const ranges = [
+            [1, 15],
+            [16, 30],
+            [31, 45],
+            [46, 60],
+            [61, 75]
+        ];
+
+        let seed = cardNumber;
+
+        function seededRandom() {
+            seed = (seed * 9301 + 49297) % 233280;
+            return seed / 233280;
+        }
+
+        const columns = ranges.map(range => {
+            const numbers = [];
+
+            while (numbers.length < 5) {
+                const n = Math.floor(
+                    seededRandom() *
+                    (range[1] - range[0] + 1)
+                ) + range[0];
+
+                if (!numbers.includes(n)) {
+                    numbers.push(n);
+                }
+            }
+
+            return numbers;
+        });
+
+        const cardTitle = document.createElement("h2");
+
+        cardTitle.textContent =
+            "🏆 Winning Cartela No: " + cardNumber;
+
+        winningCard.appendChild(cardTitle);
+
+        const grid = document.createElement("div");
+        grid.className = "bingo-grid";
+
+        ["B", "I", "N", "G", "O"].forEach(letter => {
+            const cell = document.createElement("div");
+            cell.textContent = letter;
+            grid.appendChild(cell);
+        });
+
+        for (let row = 0; row < 5; row++) {
+            for (let col = 0; col < 5; col++) {
+                const cell = document.createElement("div");
+
+                if (row === 2 && col === 2) {
+                    cell.className = "free-cell";
+                    cell.textContent = "FREE";
+                } else {
+                    const number = columns[col][row];
+
+                    cell.className = "bingo-cell";
+                    cell.textContent = number;
+
+                    if (drawn.includes(number)) {
+                        cell.classList.add("called");
+                    }
+                }
+
+                grid.appendChild(cell);
+            }
+        }
+
+        winningCard.appendChild(grid);
 
         showPage("winnerPage");
 
@@ -1000,7 +988,6 @@ async function showWinnerPage() {
                 winnerPageShowing = false;
                 showGame();
             }
-
         }, 1000);
 
     } catch (error) {

@@ -550,6 +550,7 @@ function playGame() {
 
 
 
+
 async function startCardSelectionTimer() {
     clearInterval(selectionInterval);
 
@@ -562,35 +563,31 @@ async function startCardSelectionTimer() {
     }
 
     currentRoundId = round.round_id;
-    selectionTimeLeft = round.seconds_left;
 
-    document.getElementById("selectionTimer").textContent =
-        selectionTimeLeft;
+    const endTime = new Date(
+        round.selection_ends_at
+    ).getTime();
 
-    selectionInterval = setInterval(function () {
+    const deadline = Number.isFinite(endTime)
+        ? endTime
+        : Date.now() + round.seconds_left * 1000;
 
-        if (cardsReserved) {
-            if (selectionTimeLeft > 0) {
-                selectionTimeLeft--;
-                document.getElementById("selectionTimer").textContent =
-                    selectionTimeLeft;
-            }
-        } else {
-            selectionTimeLeft = Math.max(
-                0,
-                selectionTimeLeft - 1
-            );
+    function updateTimer() {
+        selectionTimeLeft = Math.max(
+            0,
+            Math.ceil((deadline - Date.now()) / 1000)
+        );
 
-            document.getElementById("selectionTimer").textContent =
-                selectionTimeLeft;
+        document.getElementById("selectionTimer").textContent =
+            selectionTimeLeft;
 
-            if (
-                selectionTimeLeft <= 8 &&
-                selectedCards.length > 0 &&
-                !reservationInProgress
-            ) {
-                confirmCards();
-            }
+        if (
+            selectionTimeLeft <= 8 &&
+            selectedCards.length > 0 &&
+            !cardsReserved &&
+            !reservationInProgress
+        ) {
+            confirmCards();
         }
 
         if (selectionTimeLeft <= 0) {
@@ -609,9 +606,13 @@ async function startCardSelectionTimer() {
                     "Cards could not be reserved. Please try again.";
             }
         }
+    }
 
-    }, 1000);
+    updateTimer();
+
+    selectionInterval = setInterval(updateTimer, 250);
 }
+
 
 
 

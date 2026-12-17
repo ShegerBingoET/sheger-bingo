@@ -457,7 +457,7 @@ def draw_number(round_id: int):
                 winners = check_round_winners(cur, round_id)
 
                 if winners:
-                cur.execute("""
+                    cur.execute("""
                         UPDATE game_rounds
                         SET status = 'completed',
                             ended_at = NOW()
@@ -470,14 +470,10 @@ def draw_number(round_id: int):
                     "number": number,
                     "draw_order": next_order
                 }
-                    "status": "drawn",
-                    "round_id": round_id,
-                    "number": number,
-                    "draw_order": next_order
-                }
 
     finally:
         conn.close()
+
 @app.get("/round/{round_id}/drawn-numbers")
 def get_drawn_numbers(round_id: int):
     conn = psycopg2.connect(os.environ["DATABASE_URL"])

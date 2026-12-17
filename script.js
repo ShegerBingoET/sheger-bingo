@@ -18,6 +18,8 @@ if (window.Telegram && window.Telegram.WebApp) {
 
     telegramApp.ready();
     telegramInitData = telegramApp.initData || "";
+    console.log("Telegram initData length:", telegramInitData.length);
+    console.log("Telegram initData:", telegramInitData);
 }
 let currentRoundId = null;
 

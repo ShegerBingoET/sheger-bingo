@@ -448,7 +448,7 @@ def draw_number(round_id: int):
 
                 number = result[0]
 
-                                cur.execute("""
+                cur.execute("""
                     INSERT INTO drawn_numbers
                     (round_id, number, draw_order)
                     VALUES (%s, %s, %s)
@@ -457,7 +457,7 @@ def draw_number(round_id: int):
                 winners = check_round_winners(cur, round_id)
 
                 if winners:
-                    cur.execute("""
+                cur.execute("""
                         UPDATE game_rounds
                         SET status = 'completed',
                             ended_at = NOW()

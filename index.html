@@ -133,12 +133,21 @@
     <h2>🎱 SHEGER BINGO</h2>
 
     <section id="cardSelection">
-        <h3>🎟️ CHOOSE YOUR CARTELA</h3>
+
+    <div class="selection-topbar">
+        <button onclick="showMenu()">⬅ BACK</button>
+        <button onclick="refreshGame()">🔄 REFRESH</button>
+
+        <div>Main Wallet: <span id="main">1000</span></div>
+        <div>Play Wallet: <span id="play">100</span></div>
+        <div>Stake: <span id="stakeDisplay">10</span></div>
+        <div>Seconds: <span id="selectionTimer">60</span></div>
+    </div>
+
+    <h3>🎟️ CHOOSE YOUR CARTELA</h3>
 
         <p>Select 1 or 2 cards (1–600)</p>
 
-        <h2>TIME LEFT</h2>
-        <h1 id="selectionTimer">60</h1>
 
         <p id="selectedCount">Selected: 0 / 2</p>
 

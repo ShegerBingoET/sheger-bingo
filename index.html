@@ -9,10 +9,6 @@
 </head>
 <body>
 
-<header>
-    <h1>🎱 SHEGER BINGO</h1>
-    <p>Welcome to Sheger Bingo!</p>
-</header>
 
 <!-- MAIN MENU -->
 <section id="menu" class="home-menu">
@@ -128,32 +124,44 @@
 <!-- CARD SELECTION PAGE -->
 <section id="game" style="display:none;">
 
-    <button onclick="showMenu()">⬅ BACK TO MENU</button>
-
-    <h2>🎱 SHEGER BINGO</h2>
-
-    <section id="cardSelection">
+   <section id="cardSelection">
 
     <div class="selection-topbar">
-        <button onclick="showMenu()">⬅ BACK</button>
-        <button onclick="refreshGame()">🔄 REFRESH</button>
 
-        <div>Main Wallet: <span id="main">1000</span></div>
-        <div>Play Wallet: <span id="play">100</span></div>
-        <div>Stake: <span id="stakeDisplay">10</span></div>
-        <div>Seconds: <span id="selectionTimer">60</span></div>
+        <div class="selection-actions">
+            <button onclick="showMenu()">⬅ BACK</button>
+            <button onclick="refreshGame()">🔄 REFRESH</button>
+        </div>
+
+        <div class="selection-stats">
+            <div class="stat-box">
+                <span>Main Wallet</span>
+                <strong id="main">1000</strong>
+            </div>
+
+            <div class="stat-box">
+                <span>Play Wallet</span>
+                <strong id="play">100</strong>
+            </div>
+
+            <div class="stat-box">
+                <span>Stake</span>
+                <strong id="stakeDisplay">10</strong>
+            </div>
+
+            <div class="stat-box timer-box">
+                <strong><span id="selectionTimer">60</span> s</strong>
+            </div>
+        </div>
+
     </div>
 
-    <h3>🎟️ CHOOSE YOUR CARTELA</h3>
+    <p id="selectedCount" style="display:none;">
+        Selected: 0 / 2
+    </p>
 
-        <p>Select 1 or 2 cards (1–600)</p>
-
-
-        <p id="selectedCount">Selected: 0 / 2</p>
-
-        <div id="cardChoices"></div>
-        <div id="selectedCardPreview"></div>
-    </section>
+    <div id="cardChoices"></div>
+    <div id="selectedCardPreview"></div>
 
 </section>
 
@@ -250,4 +258,5 @@
 <script src="script.js"></script>
 </body>
 </html>
+
 

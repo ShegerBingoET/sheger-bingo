@@ -175,7 +175,7 @@ function showMenu() {
 
 
 
-async function showGame() {
+window.showGame = async function() {
     clearInterval(selectionInterval);
 
     document.getElementById("result").textContent = "Loading game...";
@@ -361,7 +361,7 @@ async function showGame() {
         document.getElementById("result").textContent =
             error.message;
     }
-}
+};
 
 function showRegister() {
     showPage("register");
@@ -689,6 +689,7 @@ async function confirmCards() {
     if (selectionTimeLeft <= 0 && cardsReserved) {
         clearInterval(selectionInterval);
         openBingoPlayAfterSelection();
+    }
     }
 }
 

@@ -171,13 +171,13 @@
 <!-- BINGO PLAY PAGE -->
 
 
+
 <section id="bingoPlay" style="display:none;">
 
     <button onclick="showMenu()">⬅ BACK TO MENU</button>
 
-    <h2>🎱 SHEGER BINGO</h2>
-
-    <section class="wallets">
+    <!-- Hidden existing wallet elements: preserve JavaScript IDs -->
+    <section class="wallets" style="display:none;">
         <div>Main Wallet: <span id="main">1000</span></div>
         <div>Play Wallet: <span id="play">100</span></div>
 
@@ -193,13 +193,16 @@
 
         <button onclick="transferToPlay()">TRANSFER TO PLAY</button>
     </section>
-        <h3 id="spectatorNotice" style="display:none;">
+
+    <h3 id="spectatorNotice" style="display:none;">
         👀 WATCHING ONLY — You are watching this round.
-        </h3>
+    </h3>
+
     <div class="game-info">
         <div>Game ID: <span id="gameId">---</span></div>
-        <div>Players: <span id="players">1</span></div>
+        <div>Player: <span id="players">1</span></div>
         <div>Bet: <span id="bet">10</span></div>
+        <div>RECEIVED: <span id="receivedAmount">0</span></div>
         <div>Called: <span id="calledCount">0</span></div>
     </div>
 

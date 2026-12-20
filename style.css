@@ -803,11 +803,11 @@ input {
 }
 
 .stat-box:not(.timer-box) span {
-    font-size: 17px;
+    font-size: 15px;
     font-weight: 900;
 }
 
 .stat-box:not(.timer-box) strong {
-    font-size: 17px;
+    font-size: 15px;
     font-weight: 900;
 }

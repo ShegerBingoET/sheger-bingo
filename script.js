@@ -684,7 +684,11 @@ async function confirmCards() {
         console.error("Card reservation error:", error);
 
     } finally {
-        reservationInProgress = false;
+    reservationInProgress = false;
+
+    if (selectionTimeLeft <= 0 && cardsReserved) {
+        clearInterval(selectionInterval);
+        openBingoPlayAfterSelection();
     }
 }
 

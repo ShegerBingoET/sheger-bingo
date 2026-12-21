@@ -1299,5 +1299,13 @@ function generateBingoCard(cardIndex) {
     return html;
 }
 
+function showAdminHome() {
+    const adminHome = document.getElementById("adminHome");
+
+    if (adminHome) {
+        adminHome.style.display = "block";
+    }
+}
+
 
 

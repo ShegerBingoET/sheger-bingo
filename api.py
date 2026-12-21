@@ -136,6 +136,8 @@ class CardReservationRequest(BaseModel):
 class MyCardsRequest(BaseModel):
     init_data: str
     round_id: int
+class AdminCheckRequest(BaseModel):
+    init_data: str
 
 
 class WinnerRequest(BaseModel):
@@ -181,6 +183,35 @@ def verify_telegram(init_data):
         return None
 
     return json.loads(data["user"])
+
+@app.post("/admin-check")
+def admin_check(request: AdminCheckRequest):
+    user = verify_telegram(request.init_data)
+
+    if not user:
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid Telegram user"
+        )
+
+    admin_id = os.environ.get("ADMIN_TELEGRAM_ID")
+
+    if not admin_id:
+        raise HTTPException(
+            status_code=503,
+            detail="Admin configuration missing"
+        )
+
+    if str(user.get("id")) != admin_id:
+        raise HTTPException(
+            status_code=403,
+            detail="Access denied"
+        )
+
+    return {
+        "authorized": True,
+        "message": "Admin access granted"
+    }
 
 
 app.add_middleware(

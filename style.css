@@ -843,3 +843,51 @@ input {
     font-size: 15px;
     font-weight: 900;
 }
+
+/* ADMIN DASHBOARD */
+
+#adminDashboard {
+    background: #171936;
+    color: #F5C95B;
+    min-height: 100vh;
+    padding: 20px;
+    text-align: center;
+}
+
+#adminDashboard h1 {
+    background: #30245f;
+    padding: 20px;
+    border-radius: 12px;
+}
+
+.admin-menu {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 15px;
+    margin-top: 25px;
+}
+
+.admin-menu button {
+    background: #30245f;
+    color: #F5C95B;
+    border: 1px solid #F5C95B;
+    border-radius: 12px;
+    padding: 18px 10px;
+    font-size: 15px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.admin-menu button:hover {
+    background: #443568;
+}
+
+#adminDashboard > button {
+    margin-top: 25px;
+    background: #F5C95B;
+    color: #171936;
+    border: none;
+    border-radius: 10px;
+    padding: 12px 22px;
+    font-weight: bold;
+}

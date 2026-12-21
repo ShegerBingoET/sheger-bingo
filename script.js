@@ -161,6 +161,44 @@ function showPage(pageId) {
     });
 }
 
+async function openAdminDashboard() {
+
+    const initData = window.Telegram?.WebApp?.initData;
+
+    if (!initData) {
+        alert("Please open Sheger Bingo through Telegram.");
+        return;
+    }
+
+    try {
+        const response = await fetch(
+            "https://sheger-bingo-46xx.onrender.com/admin-check",
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    init_data: initData
+                })
+            }
+        );
+
+        const result = await response.json();
+
+        if (!response.ok || !result.authorized) {
+            alert("Admin access denied.");
+            return;
+        }
+
+        showPage("adminDashboard");
+
+    } catch (error) {
+        console.error("Admin check error:", error);
+        alert("Could not connect to admin server.");
+    }
+}
+
 function showMenu() {
     clearInterval(drawInterval);
     clearInterval(selectionInterval);

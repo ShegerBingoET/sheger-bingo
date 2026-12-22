@@ -147,7 +147,8 @@ const pages = [
     "instruction",
     "game",
     "bingoPlay",
-    "winnerPage"
+    "winnerPage",
+    "adminDashboard"
 ];
 
 

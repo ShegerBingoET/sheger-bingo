@@ -18,8 +18,8 @@ if (window.Telegram && window.Telegram.WebApp) {
 
     telegramApp.ready();
     telegramInitData = telegramApp.initData || "";
-    console.log("Telegram initData length:", telegramInitData.length);
-    console.log("Telegram initData:", telegramInitData);
+
+    checkAdminButton();
 }
 let currentRoundId = null;
 
@@ -196,6 +196,40 @@ async function openAdminDashboard() {
     } catch (error) {
         console.error("Admin check error:", error);
         alert("Could not connect to admin server.");
+    }
+}
+
+async function checkAdminButton() {
+
+    const initData = window.Telegram?.WebApp?.initData;
+    const adminButton = document.getElementById("adminMenuButton");
+
+    if (!initData || !adminButton) {
+        return;
+    }
+
+    try {
+        const response = await fetch(
+            "https://sheger-bingo-46xx.onrender.com/admin-check",
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    init_data: initData
+                })
+            }
+        );
+
+        const result = await response.json();
+
+        adminButton.style.display =
+            response.ok && result.authorized ? "block" : "none";
+
+    } catch (error) {
+        console.error("Admin button check error:", error);
+        adminButton.style.display = "none";
     }
 }
 

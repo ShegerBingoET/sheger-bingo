@@ -193,6 +193,7 @@ async function openAdminDashboard() {
         }
 
         showPage("adminDashboard");
+        showAdminMenu();
 
     } catch (error) {
         console.error("Admin check error:", error);
@@ -1301,9 +1302,26 @@ function generateBingoCard(cardIndex) {
 
 function showAdminHome() {
     const adminHome = document.getElementById("adminHome");
+    const adminMenu = document.querySelector(".admin-menu");
 
     if (adminHome) {
         adminHome.style.display = "block";
+    }
+
+    if (adminMenu) {
+        adminMenu.style.display = "none";
+    }
+}
+function showAdminMenu() {
+    const adminHome = document.getElementById("adminHome");
+    const adminMenu = document.querySelector(".admin-menu");
+
+    if (adminHome) {
+        adminHome.style.display = "none";
+    }
+
+    if (adminMenu) {
+        adminMenu.style.display = "block";
     }
 }
 

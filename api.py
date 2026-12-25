@@ -212,7 +212,81 @@ def admin_check(request: AdminCheckRequest):
         "authorized": True,
         "message": "Admin access granted"
     }
+@app.post("/admin-dashboard-stats")
+def admin_dashboard_stats(request: AdminCheckRequest):
 
+    user = verify_telegram(request.init_data)
+
+    if not user:
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid Telegram user"
+        )
+
+    admin_id = os.environ.get("ADMIN_TELEGRAM_ID")
+
+    if not admin_id or str(user.get("id")) != admin_id:
+        raise HTTPException(
+            status_code=403,
+            detail="Access denied"
+        )
+
+    conn = psycopg2.connect(os.environ["DATABASE_URL"])
+
+    try:
+        with conn:
+            with conn.cursor() as cur:
+
+                # Current round
+                cur.execute("""
+                    SELECT id, status
+                    FROM game_rounds
+                    WHERE status IN ('selection', 'drawing')
+                    ORDER BY id DESC
+                    LIMIT 1
+                """)
+                current_round = cur.fetchone()
+
+                # Players and reserved cartelas
+                if current_round:
+                    cur.execute("""
+                        SELECT
+                            COUNT(DISTINCT telegram_user_id),
+                            COUNT(*)
+                        FROM card_reservations
+                        WHERE round_id = %s
+                    """, (current_round[0],))
+
+                    round_stats = cur.fetchone()
+                else:
+                    round_stats = (0, 0)
+
+                # Completed games
+                cur.execute("""
+                    SELECT COUNT(*)
+                    FROM game_rounds
+                    WHERE status = 'completed'
+                """)
+                completed_games = cur.fetchone()[0]
+
+                # Total winners
+                cur.execute("""
+                    SELECT COUNT(*)
+                    FROM game_winners
+                """)
+                total_winners = cur.fetchone()[0]
+
+                return {
+                    "current_round": current_round[0] if current_round else None,
+                    "current_round_status": current_round[1] if current_round else "none",
+                    "players_in_round": round_stats[0],
+                    "reserved_cartelas": round_stats[1],
+                    "completed_games": completed_games,
+                    "total_winners": total_winners
+                }
+
+    finally:
+        conn.close()
 
 app.add_middleware(
     CORSMiddleware,

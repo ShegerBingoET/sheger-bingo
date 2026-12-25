@@ -1300,7 +1300,7 @@ function generateBingoCard(cardIndex) {
     return html;
 }
 
-function showAdminHome() {
+async function showAdminHome() {
     const adminHome = document.getElementById("adminHome");
     const adminMenu = document.querySelector(".admin-menu");
 
@@ -1310,6 +1310,51 @@ function showAdminHome() {
 
     if (adminMenu) {
         adminMenu.style.display = "none";
+    }
+
+    const initData = window.Telegram?.WebApp?.initData;
+
+    if (!initData) {
+        console.error("Telegram initData is missing.");
+        return;
+    }
+
+    try {
+        const response = await fetch(
+            "https://sheger-bingo-46xx.onrender.com/admin-dashboard-stats",
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    init_data: initData
+                })
+            }
+        );
+
+        if (!response.ok) {
+            throw new Error("Dashboard data could not be loaded.");
+        }
+
+        const data = await response.json();
+
+        document.getElementById("adminCurrentRound").textContent =
+            data.current_round ?? "-";
+
+        document.getElementById("adminRoundPlayers").textContent =
+            data.players_in_round;
+
+        document.getElementById("adminReservedCards").textContent =
+            data.reserved_cartelas;
+
+        document.getElementById("adminCompletedGames").textContent =
+            data.completed_games;
+
+    } catch (error) {
+        console.error("Admin dashboard error:", error);
+        document.getElementById("adminSystemStatus").textContent =
+            "Unable to load dashboard data.";
     }
 }
 function showAdminMenu() {

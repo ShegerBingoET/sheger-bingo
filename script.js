@@ -1338,6 +1338,8 @@ async function showAdminHome() {
         }
 
         const data = await response.json();
+        document.getElementById("adminSystemStatus").textContent =
+           "🟢 Dashboard Connected";
 
         document.getElementById("adminCurrentRound").textContent =
             data.current_round ?? "-";
@@ -1350,6 +1352,8 @@ async function showAdminHome() {
 
         document.getElementById("adminCompletedGames").textContent =
             data.completed_games;
+        document.getElementById("adminTotalWinners").textContent =
+            data.total_winners;
 
     } catch (error) {
         console.error("Admin dashboard error:", error);

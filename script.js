@@ -1382,9 +1382,9 @@ function showAdminMenu() {
     const adminHome = document.getElementById("adminHome");
     const adminMenu = document.querySelector(".admin-menu");
 
-    if (adminHome) {
-        adminHome.style.display = "none";
-    }
+    if (adminMenu) {
+    adminMenu.style.setProperty("display", "none", "important");
+}
 
     if (adminMenu) {
         adminMenu.style.display = "block";

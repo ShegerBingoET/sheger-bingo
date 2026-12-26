@@ -1378,6 +1378,24 @@ async function showAdminHome() {
             "Unable to load dashboard data.";
     }
 }
+
+function showAdminPlayers() {
+    showPage("adminDashboard");
+
+    const adminHome = document.getElementById("adminHome");
+    const adminMenu = document.querySelector(".admin-menu");
+
+    if (adminHome) {
+        adminHome.style.display = "none";
+    }
+
+    if (adminMenu) {
+        adminMenu.style.setProperty("display", "none", "important");
+    }
+
+    alert("Players Management is coming soon.");
+}
+
 function showAdminMenu() {
     const adminHome = document.getElementById("adminHome");
     const adminMenu = document.querySelector(".admin-menu");

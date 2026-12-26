@@ -1301,6 +1301,8 @@ function generateBingoCard(cardIndex) {
 }
 
 async function showAdminHome() {
+    showPage("adminDashboard");
+
     const adminHome = document.getElementById("adminHome");
     const adminMenu = document.querySelector(".admin-menu");
 
@@ -1354,6 +1356,21 @@ async function showAdminHome() {
             data.completed_games;
         document.getElementById("adminTotalWinners").textContent =
             data.total_winners;
+        const activityBox = document.getElementById("adminRecentActivity");
+
+       if (activityBox) {
+           if (data.recent_activity && data.recent_activity.length > 0) {
+              activityBox.textContent = data.recent_activity.map(item => {
+                const date = item.won_at
+                  ? new Date(item.won_at).toLocaleString()
+                  : "Date unavailable";
+
+            return `🏆 ${item.first_name} - Round ${item.round_id} - Cartela ${item.card_number} - ${item.win_type} - ${date}`;
+        }).join("\n");
+    } else {
+        activityBox.textContent = "No recent activity.";
+    }
+}
 
     } catch (error) {
         console.error("Admin dashboard error:", error);

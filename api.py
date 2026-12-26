@@ -275,6 +275,31 @@ def admin_dashboard_stats(request: AdminCheckRequest):
                     FROM game_winners
                 """)
                 total_winners = cur.fetchone()[0]
+                                # Recent Activity
+                cur.execute("""
+                    SELECT
+                        round_id,
+                        first_name,
+                        card_number,
+                        win_type,
+                        won_at
+                    FROM game_winners
+                    ORDER BY won_at DESC
+                    LIMIT 5
+                """)
+
+                recent_rows = cur.fetchall()
+
+                recent_activity = [
+                    {
+                        "round_id": row[0],
+                        "first_name": row[1] or "Unknown",
+                        "card_number": row[2],
+                        "win_type": row[3],
+                        "won_at": row[4].isoformat() if row[4] else None
+                    }
+                    for row in recent_rows
+                ]
 
                 return {
                     "current_round": current_round[0] if current_round else None,
@@ -282,7 +307,8 @@ def admin_dashboard_stats(request: AdminCheckRequest):
                     "players_in_round": round_stats[0],
                     "reserved_cartelas": round_stats[1],
                     "completed_games": completed_games,
-                    "total_winners": total_winners
+                    "total_winners": total_winners,
+                    "recent_activity": recent_activity
                 }
 
     finally:

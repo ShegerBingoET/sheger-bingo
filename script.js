@@ -1304,14 +1304,19 @@ async function showAdminHome() {
     showPage("adminDashboard");
 
     const adminHome = document.getElementById("adminHome");
+    const adminPlayers = document.getElementById("adminPlayers");
     const adminMenu = document.querySelector(".admin-menu");
 
     if (adminHome) {
         adminHome.style.display = "block";
     }
 
+    if (adminPlayers) {
+        adminPlayers.style.display = "none";
+    }
+
     if (adminMenu) {
-        adminMenu.style.display = "none";
+        adminMenu.style.setProperty("display", "none", "important");
     }
 
     const initData = window.Telegram?.WebApp?.initData;
@@ -1340,8 +1345,9 @@ async function showAdminHome() {
         }
 
         const data = await response.json();
+
         document.getElementById("adminSystemStatus").textContent =
-           "🟢 Dashboard Connected";
+            "🟢 Dashboard Connected";
 
         document.getElementById("adminCurrentRound").textContent =
             data.current_round ?? "-";
@@ -1354,23 +1360,25 @@ async function showAdminHome() {
 
         document.getElementById("adminCompletedGames").textContent =
             data.completed_games;
+
         document.getElementById("adminTotalWinners").textContent =
             data.total_winners;
+
         const activityBox = document.getElementById("adminRecentActivity");
 
-       if (activityBox) {
-           if (data.recent_activity && data.recent_activity.length > 0) {
-              activityBox.textContent = data.recent_activity.map(item => {
-                const date = item.won_at
-                  ? new Date(item.won_at).toLocaleString()
-                  : "Date unavailable";
+        if (activityBox) {
+            if (data.recent_activity && data.recent_activity.length > 0) {
+                activityBox.textContent = data.recent_activity.map(item => {
+                    const date = item.won_at
+                        ? new Date(item.won_at).toLocaleString()
+                        : "Date unavailable";
 
-            return `🏆 ${item.first_name} - Round ${item.round_id} - Cartela ${item.card_number} - ${item.win_type} - ${date}`;
-        }).join("\n");
-    } else {
-        activityBox.textContent = "No recent activity.";
-    }
-}
+                    return `🏆 ${item.first_name} - Round ${item.round_id} - Cartela ${item.card_number} - ${item.win_type} - ${date}`;
+                }).join("\n");
+            } else {
+                activityBox.textContent = "No recent activity.";
+            }
+        }
 
     } catch (error) {
         console.error("Admin dashboard error:", error);
@@ -1383,6 +1391,7 @@ function showAdminPlayers() {
     showPage("adminDashboard");
 
     const adminHome = document.getElementById("adminHome");
+    const adminPlayers = document.getElementById("adminPlayers");
     const adminMenu = document.querySelector(".admin-menu");
 
     if (adminHome) {
@@ -1393,19 +1402,26 @@ function showAdminPlayers() {
         adminMenu.style.setProperty("display", "none", "important");
     }
 
-    alert("Players Management is coming soon.");
+    if (adminPlayers) {
+        adminPlayers.style.display = "block";
+    }
 }
 
 function showAdminMenu() {
     const adminHome = document.getElementById("adminHome");
+    const adminPlayers = document.getElementById("adminPlayers");
     const adminMenu = document.querySelector(".admin-menu");
 
-    if (adminMenu) {
-    adminMenu.style.setProperty("display", "none", "important");
-}
+    if (adminHome) {
+        adminHome.style.display = "none";
+    }
+
+    if (adminPlayers) {
+        adminPlayers.style.display = "none";
+    }
 
     if (adminMenu) {
-        adminMenu.style.display = "block";
+        adminMenu.style.setProperty("display", "grid", "important");
     }
 }
 

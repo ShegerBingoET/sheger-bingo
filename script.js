@@ -445,27 +445,46 @@ function showAccountInfo() {
     showPage("account");
 }
 
-function registerAccount() {
+async function registerAccount() {
     const name = document.getElementById("regName").value.trim();
-    const phone = document.getElementById("regPhone").value.trim();
 
-    if (!name || !phone) {
-        alert("Maqaa fi lakkoofsa bilbilaa guuti!");
+    if (!name) {
+        alert("Please enter your name!");
         return;
     }
 
-    let code = localStorage.getItem("sbCode");
+    const initData = window.Telegram?.WebApp?.initData;
 
-    if (!code) {
-        code = "SB" + Math.floor(100000 + Math.random() * 900000);
+    if (!initData) {
+        alert("Please open Sheger Bingo through Telegram.");
+        return;
     }
 
-    localStorage.setItem("sbName", name);
-    localStorage.setItem("sbPhone", phone);
-    localStorage.setItem("sbCode", code);
+    try {
+        const response = await fetch(
+            "https://sheger-bingo-46xx.onrender.com/register-player",
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    init_data: initData
+                })
+            }
+        );
 
-    alert("Registration successful!");
-    showMenu();
+        if (!response.ok) {
+            throw new Error("Registration failed");
+        }
+
+        alert("Registration successful!");
+        showMenu();
+
+    } catch (error) {
+        console.error("Registration error:", error);
+        alert("Registration failed. Please try again.");
+    }
 }
 function copyCode() {
     const code = localStorage.getItem("sbCode");
@@ -1387,7 +1406,12 @@ async function showAdminHome() {
     }
 }
 
-function showAdminPlayers() {
+let adminPlayersCurrentPage = 1;
+const ADMIN_PLAYERS_PAGE_SIZE = 100;
+
+async function showAdminPlayers(page = 1) {
+    adminPlayersCurrentPage = Math.max(1, page);
+
     showPage("adminDashboard");
 
     const adminHome = document.getElementById("adminHome");
@@ -1404,6 +1428,91 @@ function showAdminPlayers() {
 
     if (adminPlayers) {
         adminPlayers.style.display = "block";
+    }
+
+    const initData = window.Telegram?.WebApp?.initData;
+
+    if (!initData) {
+        alert("Please open Sheger Bingo through Telegram.");
+        return;
+    }
+
+    try {
+        const response = await fetch(
+            "https://sheger-bingo-46xx.onrender.com/admin-players",
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    init_data: initData,
+                    page: adminPlayersCurrentPage,
+                    page_size: ADMIN_PLAYERS_PAGE_SIZE
+                })
+            }
+        );
+
+        if (!response.ok) {
+            throw new Error("Could not load players.");
+        }
+
+        const data = await response.json();
+        const totalPages = Math.max(data.total_pages || 1, 1);
+
+        const prevButton = document.getElementById("adminPlayersPrev");
+        const nextButton = document.getElementById("adminPlayersNext");
+        const pageInfo = document.getElementById("adminPlayersPageInfo");
+
+        if (pageInfo) {
+            pageInfo.textContent = `Page ${data.page} of ${totalPages}`;
+        }
+
+        if (prevButton) {
+            prevButton.disabled = data.page <= 1;
+        }
+
+        if (nextButton) {
+            nextButton.disabled = data.page >= totalPages;
+        }
+
+        const playersList = document.getElementById("adminPlayersList");
+        const playersCount = document.getElementById("adminPlayersCount");
+
+        if (playersCount) {
+            playersCount.textContent = `Total Players: ${data.total_players}`;
+        }
+
+        if (playersList) {
+            playersList.replaceChildren();
+
+            if (!data.players || data.players.length === 0) {
+                playersList.textContent = "No players registered yet.";
+            } else {
+                data.players.forEach(player => {
+                    const card = document.createElement("div");
+                    card.className = "admin-stat-card";
+
+                    const name = document.createElement("h3");
+                    name.textContent = player.first_name;
+
+                    const username = document.createElement("p");
+                    username.textContent = player.username
+                        ? `@${player.username}`
+                        : "No username";
+
+                    const status = document.createElement("p");
+                    status.textContent = `Status: ${player.status}`;
+
+                    card.append(name, username, status);
+                    playersList.appendChild(card);
+                });
+            }
+        }
+
+    } catch (error) {
+        console.error("Admin players error:", error);
+        alert("Could not load player records.");
     }
 }
 

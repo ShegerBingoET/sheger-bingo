@@ -138,6 +138,10 @@ class MyCardsRequest(BaseModel):
     round_id: int
 class AdminCheckRequest(BaseModel):
     init_data: str
+class AdminPlayersRequest(BaseModel):
+    init_data: str
+    page: int = 1
+    page_size: int = 100
 
 
 class WinnerRequest(BaseModel):
@@ -145,6 +149,106 @@ class WinnerRequest(BaseModel):
     round_id: int
     card_number: int
     win_type: str
+
+@app.post("/register-player")
+def register_player(request: AdminCheckRequest):
+    user = verify_telegram(request.init_data)
+
+    if not user:
+        raise HTTPException(status_code=401, detail="Invalid Telegram user")
+
+    conn = psycopg2.connect(os.environ["DATABASE_URL"])
+
+    try:
+        with conn:
+            with conn.cursor() as cur:
+                cur.execute("""
+                    INSERT INTO players (
+                        telegram_user_id,
+                        first_name,
+                        username
+                    )
+                    VALUES (%s, %s, %s)
+                    ON CONFLICT (telegram_user_id)
+                    DO UPDATE SET
+                        first_name = EXCLUDED.first_name,
+                        username = EXCLUDED.username
+                """, (
+                    user.get("id"),
+                    user.get("first_name"),
+                    user.get("username")
+                ))
+
+        return {"success": True}
+
+    finally:
+        conn.close()
+
+@app.post("/admin-players")
+def admin_players(request: AdminPlayersRequest):
+    user = verify_telegram(request.init_data)
+
+    if not user:
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid Telegram user"
+        )
+
+    admin_id = os.environ.get("ADMIN_TELEGRAM_ID")
+
+    if not admin_id or str(user.get("id")) != admin_id:
+        raise HTTPException(
+            status_code=403,
+            detail="Access denied"
+        )
+
+    page = max(request.page, 1)
+    page_size = min(max(request.page_size, 1), 100)
+    offset = (page - 1) * page_size
+
+    conn = psycopg2.connect(os.environ["DATABASE_URL"])
+
+    try:
+        with conn.cursor() as cur:
+            cur.execute("""
+                SELECT
+                    id,
+                    first_name,
+                    username,
+                    status,
+                    created_at
+                FROM players
+                ORDER BY created_at DESC, id DESC
+                LIMIT %s OFFSET %s
+            """, (page_size, offset))
+
+            rows = cur.fetchall()
+
+            cur.execute("SELECT COUNT(*) FROM players")
+            total_players = cur.fetchone()[0]
+
+            players = [
+                {
+                    "id": row[0],
+                    "first_name": row[1] or "Unknown",
+                    "username": row[2],
+                    "status": row[3],
+                    "created_at": row[4].isoformat()
+                }
+                for row in rows
+            ]
+
+            return {
+                "success": True,
+                "total_players": total_players,
+                "page": page,
+                "page_size": page_size,
+                "total_pages": (total_players + page_size - 1) // page_size,
+                "players": players
+            }
+
+    finally:
+        conn.close()
 
 
 def verify_telegram(init_data):
@@ -877,6 +981,16 @@ def create_tables():
         ALTER TABLE game_winners
         ADD COLUMN IF NOT EXISTS first_name TEXT,
         ADD COLUMN IF NOT EXISTS username TEXT
+    """)
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS players (
+            id SERIAL PRIMARY KEY,
+            telegram_user_id BIGINT NOT NULL UNIQUE,
+            first_name TEXT,
+            username TEXT,
+            status VARCHAR(20) NOT NULL DEFAULT 'active',
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
     """)
 
     conn.commit()

@@ -983,3 +983,29 @@ input {
     font-weight: bold;
     text-align: center;
 }
+
+/* PLAYERS PAGINATION */
+
+#adminDashboard #adminPlayersPagination {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    width: 100%;
+    margin: 20px auto;
+}
+
+#adminDashboard #adminPlayersPagination button {
+    min-height: 42px;
+    padding: 10px 16px;
+    border-radius: 8px;
+    font-weight: bold;
+    background: #30245f;
+    color: #F5C95B;
+    border: 1px solid #d9ac43;
+}
+
+#adminDashboard #adminPlayersPagination button:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}

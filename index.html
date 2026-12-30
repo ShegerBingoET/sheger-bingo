@@ -55,7 +55,13 @@
     🛡️
     <span>ADMIN</span>
 </button>
+<button class="menu-btn" id="providerMenuButton"
+        style="display:none;"
+        onclick="showProviderDashboard()">
+    🤝
+    <span>PROVIDER ACCESS</span>
 
+</button>
     </div>
 
     <footer class="home-footer">
@@ -367,6 +373,45 @@
 </div>
 
 </div>
+<div id="adminProviders" style="display:none;">
+
+    <button onclick="showAdminMenu()">
+        ⬅ BACK TO ADMIN MENU
+    </button>
+
+    <h2>🤝 PROVIDERS MANAGEMENT</h2>
+
+    <p id="adminProvidersCount">Total Providers: 0</p>
+
+    <h3>➕ INVITE NEW PROVIDER</h3>
+
+<label for="providerRole">Select Provider Role:</label>
+
+<select id="providerRole">
+    <option value="manager">Manager</option>
+    <option value="support">Support</option>
+    <option value="viewer">Viewer</option>
+</select>
+
+<button onclick="createProviderInvite()">
+    GENERATE INVITATION
+</button>
+
+<div id="providerInviteResult" style="display:none;">
+    <p>Invitation Code:</p>
+    <p id="providerInviteCode"></p>
+    <p>Expires in 24 hours.</p>
+</div>
+
+    <div id="adminProvidersList">
+        <div class="admin-stat-card">
+            <h3>Provider Records</h3>
+            <p>Loading provider records...</p>
+        </div>
+    </div>
+
+</div>
+
     <div class="admin-menu">
 
         <button onclick="showAdminHome()">🏠 Dashboard Home</button>
@@ -392,6 +437,31 @@
     <button onclick="showMenu()">⬅ BACK TO MENU</button>
 
 </section>
+
+<div id="providerDashboard" style="display:none;">
+
+    <h2>🤝 SHEGER BINGO PROVIDER</h2>
+
+    <p id="providerWelcome">Welcome, Provider</p>
+
+    <p id="providerRoleDisplay">Role: -</p>
+
+    <div class="admin-stat-card">
+        <h3>🎮 CURRENT GAME STATUS</h3>
+        <p id="providerCurrentRound">-</p>
+        <p id="providerGameStatus">-</p>
+    </div>
+
+    <div class="admin-stat-card">
+        <h3>🏁 COMPLETED GAMES</h3>
+        <p id="providerCompletedGames">0</p>
+    </div>
+
+    <button onclick="providerLogout()">
+        LOG OUT
+    </button>
+
+</div>        
 
 <script src="script.js"></script>
 </body>

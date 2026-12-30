@@ -864,6 +864,73 @@ def provider_dashboard_stats(request: AdminCheckRequest):
     finally:
         conn.close()
 
+
+@app.post("/provider-players")
+def provider_players(request: AdminPlayersRequest):
+    user, provider = verify_provider(request.init_data)
+
+    if not user or not provider:
+        raise HTTPException(
+            status_code=403,
+            detail="Active provider access required"
+        )
+
+    if "view_players" not in provider["permissions"]:
+        raise HTTPException(
+            status_code=403,
+            detail="Permission denied"
+        )
+
+    page = max(request.page, 1)
+    page_size = min(max(request.page_size, 1), 100)
+    offset = (page - 1) * page_size
+
+    conn = psycopg2.connect(os.environ["DATABASE_URL"])
+
+    try:
+        with conn.cursor() as cur:
+            cur.execute("""
+                SELECT
+                    first_name,
+                    status,
+                    created_at
+                FROM players
+                ORDER BY created_at DESC
+                LIMIT %s OFFSET %s
+            """, (page_size, offset))
+
+            rows = cur.fetchall()
+
+            cur.execute("SELECT COUNT(*) FROM players")
+            total_players = cur.fetchone()[0]
+
+            players = [
+                {
+                    "first_name": row[0] or "Unknown",
+                    "status": row[1],
+                    "created_at": (
+                        row[2].isoformat() if row[2] else None
+                    )
+                }
+                for row in rows
+            ]
+
+            return {
+                "success": True,
+                "provider_role": provider["role"],
+                "total_players": total_players,
+                "page": page,
+                "page_size": page_size,
+                "total_pages": (
+                    (total_players + page_size - 1) // page_size
+                ),
+                "players": players
+            }
+
+    finally:
+        conn.close()
+
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],

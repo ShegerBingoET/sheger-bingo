@@ -149,7 +149,8 @@ const pages = [
     "bingoPlay",
     "winnerPage",
     "adminDashboard",
-    "providerDashboard"
+    "providerDashboard",
+    "providerInvite"
 ];
 
 
@@ -1863,6 +1864,77 @@ async function checkProviderAccess() {
 function providerLogout() {
     showPage("menu");
     checkProviderAccess();
+}
+
+function showProviderInvite() {
+    showPage("providerInvite");
+
+    const codeInput = document.getElementById("providerInviteCodeInput");
+    const message = document.getElementById("providerInviteMessage");
+
+    if (codeInput) {
+        codeInput.value = "";
+    }
+
+    if (message) {
+        message.textContent = "";
+    }
+}
+
+
+async function acceptProviderInvitation() {
+    const codeInput = document.getElementById("providerInviteCodeInput");
+    const message = document.getElementById("providerInviteMessage");
+
+    const inviteCode = codeInput.value.trim();
+    const initData = window.Telegram?.WebApp?.initData;
+
+    if (!initData) {
+        message.textContent = "Please open Sheger Bingo through Telegram.";
+        return;
+    }
+
+    if (!inviteCode) {
+        message.textContent = "Please enter your invitation code.";
+        return;
+    }
+
+    message.textContent = "Checking invitation...";
+
+    try {
+        const response = await fetch(
+            "https://sheger-bingo-46xx.onrender.com/provider-accept-invite",
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    init_data: initData,
+                    invite_code: inviteCode
+                })
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(
+                data.detail || "Invitation could not be accepted."
+            );
+        }
+
+        message.textContent =
+            "✓ Invitation accepted! Waiting for admin approval.";
+
+        codeInput.value = "";
+
+    } catch (error) {
+        console.error("Provider invitation acceptance error:", error);
+
+        message.textContent =
+            error.message || "Could not accept invitation.";
+    }
 }
 
 

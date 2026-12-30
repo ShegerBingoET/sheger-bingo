@@ -1,5 +1,8 @@
 import os
-from pydantic import BaseModel
+import secrets
+from datetime import datetime, timedelta, timezone
+
+from pydantic import BaseModel, field_validator
 import hmac
 import hashlib
 import json
@@ -142,6 +145,43 @@ class AdminPlayersRequest(BaseModel):
     init_data: str
     page: int = 1
     page_size: int = 100
+
+class ProviderInviteRequest(BaseModel):
+    init_data: str
+    role: str
+
+    @field_validator("role")
+    @classmethod
+    def validate_role(cls, value):
+        if value not in ("manager", "support", "viewer"):
+            raise ValueError("Invalid provider role")
+        return value
+
+
+class ProviderAcceptRequest(BaseModel):
+    init_data: str
+    invite_code: str
+
+
+class ProviderApprovalRequest(BaseModel):
+    init_data: str
+    provider_id: int
+    action: str
+
+    @field_validator("action")
+    @classmethod
+    def validate_action(cls, value):
+        if value not in ("approve", "suspend", "reactivate"):
+            raise ValueError("Invalid provider action")
+        return value
+
+    @field_validator("action")
+    @classmethod
+    def validate_action(cls, value):
+        if value not in ("approve", "suspend"):
+            raise ValueError("Invalid provider action")
+        return value
+
 
 
 class WinnerRequest(BaseModel):
@@ -316,6 +356,363 @@ def admin_check(request: AdminCheckRequest):
         "authorized": True,
         "message": "Admin access granted"
     }
+
+def create_provider_invite_code():
+    return secrets.token_urlsafe(32)
+
+def hash_provider_invite_code(invite_code):
+    return hashlib.sha256(
+        invite_code.encode("utf-8")
+    ).hexdigest()
+
+
+@app.post("/admin-create-provider-invite")
+def admin_create_provider_invite(request: ProviderInviteRequest):
+    user = verify_telegram(request.init_data)
+
+    if not user:
+        raise HTTPException(status_code=401, detail="Invalid Telegram user")
+
+    admin_id = os.environ.get("ADMIN_TELEGRAM_ID")
+
+    if not admin_id or str(user.get("id")) != admin_id:
+        raise HTTPException(status_code=403, detail="Access denied")
+
+    allowed_roles = ("manager", "support", "viewer")
+
+    if request.role not in allowed_roles:
+        raise HTTPException(status_code=400, detail="Invalid provider role")
+
+    invite_code = create_provider_invite_code()
+    invite_hash = hash_provider_invite_code(invite_code)
+
+    conn = psycopg2.connect(os.environ["DATABASE_URL"])
+
+    try:
+        with conn:
+            with conn.cursor() as cur:
+                cur.execute("""
+                    INSERT INTO provider_invitations (
+                        invite_code_hash,
+                        invited_by,
+                        role,
+                        expires_at
+                    )
+                    VALUES (%s, %s, %s, NOW() + INTERVAL '24 hours')
+                    RETURNING id
+                """, (invite_hash, user.get("id"), request.role))
+
+                invitation_id = cur.fetchone()[0]
+
+                cur.execute("""
+                    INSERT INTO provider_activity_logs (
+                        actor_telegram_user_id,
+                        action,
+                        details
+                    )
+                    VALUES (%s, %s, %s)
+                """, (
+                    user.get("id"),
+                    "provider_invitation_created",
+                    json.dumps({
+                        "invitation_id": invitation_id,
+                        "role": request.role
+                    })
+                ))
+
+        return {
+            "success": True,
+            "invitation_id": invitation_id,
+            "invite_code": invite_code,
+            "role": request.role,
+            "expires_in_hours": 24
+        }
+
+    finally:
+        conn.close()
+
+@app.post("/provider-accept-invite")
+def provider_accept_invite(request: ProviderAcceptRequest):
+    user = verify_telegram(request.init_data)
+
+    if not user:
+        raise HTTPException(status_code=401, detail="Invalid Telegram user")
+
+    invite_hash = hash_provider_invite_code(request.invite_code)
+    conn = psycopg2.connect(os.environ["DATABASE_URL"])
+
+    try:
+        with conn:
+            with conn.cursor() as cur:
+                cur.execute("""
+                    SELECT id, role, status
+                    FROM provider_invitations
+                    WHERE invite_code_hash = %s
+                    FOR UPDATE
+                """, (invite_hash,))
+
+                invitation = cur.fetchone()
+
+                if not invitation:
+                    raise HTTPException(status_code=404, detail="Invitation not found")
+
+                invitation_id, role, status = invitation
+                cur.execute("""
+                    SELECT id
+                    FROM providers
+                    WHERE telegram_user_id = %s
+                """, (user.get("id"),))
+
+                existing_provider = cur.fetchone()
+
+                if existing_provider:
+                    raise HTTPException(
+                        status_code=409,
+                        detail="You are already registered as a provider"
+                    )
+
+                if status != "pending":
+                    raise HTTPException(
+                        status_code=400,
+                        detail="Invitation unavailable"
+                    )
+
+                cur.execute("""
+                    UPDATE provider_invitations
+                    SET status = 'accepted',
+                    accepted_by = %s,
+                    accepted_at = NOW()
+                    WHERE id = %s
+                      AND status = 'pending'
+                      AND expires_at > NOW()
+                """, (
+                    user.get("id"),
+                   invitation_id
+                   ))
+
+                if cur.rowcount != 1:
+                    raise HTTPException(
+                        status_code=400,
+                        detail="Invitation expired or unavailable"
+                    )
+
+                cur.execute("""
+                    INSERT INTO providers (
+                        telegram_user_id,
+                        first_name,
+                        username,
+                        role,
+                        status
+                    )
+                    VALUES (%s, %s, %s, %s, 'pending')
+                """, (
+                    user.get("id"),
+                    user.get("first_name") or "Unknown",
+                    user.get("username"),
+                    role
+                ))
+                cur.execute("""
+                    INSERT INTO provider_activity_logs (
+                        actor_telegram_user_id,
+                        action,
+                        details
+                    )
+                    VALUES (%s, %s, %s)
+                """, (
+                    user.get("id"),
+                    "provider_invitation_accepted",
+                    json.dumps({
+                        "invitation_id": invitation_id,
+                        "role": role
+                    })
+                ))
+
+        return {
+            "success": True,
+            "message": "Invitation accepted. Awaiting admin approval."
+        }
+
+    finally:
+        conn.close()
+
+@app.post("/admin-provider-approval")
+def admin_provider_approval(request: ProviderApprovalRequest):
+    user = verify_telegram(request.init_data)
+
+    if not user:
+        raise HTTPException(status_code=401, detail="Invalid Telegram user")
+
+    admin_id = os.environ.get("ADMIN_TELEGRAM_ID")
+
+    if not admin_id or str(user.get("id")) != admin_id:
+        raise HTTPException(status_code=403, detail="Access denied")
+
+    if request.action not in ("approve", "suspend", "reactivate"):
+       raise HTTPException(status_code=400, detail="Invalid action")
+
+    new_status = "suspended" if request.action == "suspend" else "active"
+
+    conn = psycopg2.connect(os.environ["DATABASE_URL"])
+
+    try:
+        with conn:
+            with conn.cursor() as cur:
+                cur.execute("""
+                    UPDATE providers
+                    SET status = %s,
+                        approved_at = CASE
+                            WHEN %s = 'active' THEN NOW()
+                            ELSE approved_at
+                        END
+                    WHERE id = %s
+                      AND (
+                          (%s = 'active' AND status = 'pending')
+                          OR
+                          (%s = 'suspended' AND status = 'active')
+                          OR
+                          (%s = 'active' AND status = 'suspended')
+                      )
+                    RETURNING id, first_name, role, status
+                """, (
+                    new_status,
+                    new_status,
+                    request.provider_id,
+                    new_status,
+                    new_status,
+                    new_status
+                ))
+                provider = cur.fetchone()
+
+                if not provider:
+                    raise HTTPException(
+                        status_code=404,
+                        detail="Provider not found"
+                    )
+
+                cur.execute("""
+                    INSERT INTO provider_activity_logs (
+                        actor_telegram_user_id,
+                        action,
+                        details
+                    )
+                    VALUES (%s, %s, %s)
+                """, (
+                    user.get("id"),
+                    f"provider_{request.action}",
+                    json.dumps({
+                        "provider_id": provider[0],
+                        "first_name": provider[1],
+                        "role": provider[2],
+                        "new_status": provider[3]
+                    })
+                ))
+
+        return {
+            "success": True,
+            "provider": {
+                "id": provider[0],
+                "first_name": provider[1],
+                "role": provider[2],
+                "status": provider[3]
+            }
+        }
+
+    finally:
+        conn.close()
+
+@app.post("/admin-providers")
+def admin_providers(request: AdminCheckRequest):
+    user = verify_telegram(request.init_data)
+
+    if not user:
+        raise HTTPException(status_code=401, detail="Invalid Telegram user")
+
+    admin_id = os.environ.get("ADMIN_TELEGRAM_ID")
+
+    if not admin_id or str(user.get("id")) != admin_id:
+        raise HTTPException(status_code=403, detail="Access denied")
+
+    conn = psycopg2.connect(os.environ["DATABASE_URL"])
+
+    try:
+        with conn.cursor() as cur:
+            cur.execute("""
+                SELECT id, first_name, username, role, status, created_at
+                FROM providers
+                ORDER BY created_at DESC, id DESC
+            """)
+
+            rows = cur.fetchall()
+
+            providers = [
+                {
+                    "id": row[0],
+                    "first_name": row[1],
+                    "username": row[2],
+                    "role": row[3],
+                    "status": row[4],
+                    "created_at": row[5].isoformat()
+                }
+                for row in rows
+            ]
+
+        return {
+            "success": True,
+            "total_providers": len(providers),
+            "providers": providers
+        }
+
+    finally:
+        conn.close()
+
+def get_provider_permissions(role):
+    permissions = {
+        "manager": [
+            "view_players",
+            "view_game_status",
+            "manage_game"
+        ],
+        "support": [
+            "view_players",
+            "view_game_status"
+        ],
+        "viewer": [
+            "view_game_status"
+        ]
+    }
+
+    return permissions.get(role, [])
+
+def verify_provider(init_data):
+    user = verify_telegram(init_data)
+
+    if not user:
+        return None, None
+
+    conn = psycopg2.connect(os.environ["DATABASE_URL"])
+
+    try:
+        with conn.cursor() as cur:
+            cur.execute("""
+                SELECT id, role, status
+                FROM providers
+                WHERE telegram_user_id = %s
+            """, (user.get("id"),))
+
+            provider = cur.fetchone()
+
+            if not provider or provider[2] != "active":
+                return None, None
+
+            return user, {
+                "id": provider[0],
+                "role": provider[1],
+                "permissions": get_provider_permissions(provider[1])
+            }
+
+    finally:
+        conn.close()
+
 @app.post("/admin-dashboard-stats")
 def admin_dashboard_stats(request: AdminCheckRequest):
 
@@ -414,6 +811,55 @@ def admin_dashboard_stats(request: AdminCheckRequest):
                     "total_winners": total_winners,
                     "recent_activity": recent_activity
                 }
+
+    finally:
+        conn.close()
+
+@app.post("/provider-dashboard-stats")
+def provider_dashboard_stats(request: AdminCheckRequest):
+    user, provider = verify_provider(request.init_data)
+
+    if not user or not provider:
+        raise HTTPException(
+            status_code=403,
+            detail="Active provider access required"
+        )
+
+    if "view_game_status" not in provider["permissions"]:
+        raise HTTPException(
+            status_code=403,
+            detail="Permission denied"
+        )
+
+    conn = psycopg2.connect(os.environ["DATABASE_URL"])
+
+    try:
+        with conn.cursor() as cur:
+            cur.execute("""
+                SELECT id, status
+                FROM game_rounds
+                WHERE status IN ('selection', 'drawing')
+                ORDER BY id DESC
+                LIMIT 1
+            """)
+            current_round = cur.fetchone()
+
+            cur.execute("""
+                SELECT COUNT(*)
+                FROM game_rounds
+                WHERE status = 'completed'
+            """)
+            completed_games = cur.fetchone()[0]
+
+            return {
+                "success": True,
+                "provider_role": provider["role"],
+                "current_round": current_round[0] if current_round else None,
+                "current_round_status": (
+                    current_round[1] if current_round else "none"
+                ),
+                "completed_games": completed_games
+            }
 
     finally:
         conn.close()
@@ -923,81 +1369,155 @@ def get_round_winners(round_id: int):
 
 
 
+
 def create_tables():
     conn = psycopg2.connect(os.environ["DATABASE_URL"])
-    cur = conn.cursor()
 
-    cur.execute("""
-        CREATE TABLE IF NOT EXISTS card_reservations (
-            id SERIAL PRIMARY KEY,
-            round_id INTEGER NOT NULL,
-            card_number INTEGER NOT NULL,
-            telegram_user_id BIGINT NOT NULL,
-            UNIQUE (round_id, card_number)
-        )
-    """)
+    try:
+        with conn.cursor() as cur:
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS card_reservations (
+                    id SERIAL PRIMARY KEY,
+                    round_id INTEGER NOT NULL,
+                    card_number INTEGER NOT NULL,
+                    telegram_user_id BIGINT NOT NULL,
+                    UNIQUE (round_id, card_number)
+                )
+            """)
 
-    
-    cur.execute("""
-        CREATE TABLE IF NOT EXISTS game_rounds (
-            id SERIAL PRIMARY KEY,
-            status VARCHAR(20) NOT NULL DEFAULT 'selection',
-            started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-            selection_ends_at TIMESTAMPTZ NOT NULL,
-            ended_at TIMESTAMPTZ
-        )
-    """)
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS game_rounds (
+                    id SERIAL PRIMARY KEY,
+                    status VARCHAR(20) NOT NULL DEFAULT 'selection',
+                    started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                    selection_ends_at TIMESTAMPTZ NOT NULL,
+                    ended_at TIMESTAMPTZ
+                )
+            """)
 
-    cur.execute("""
-        CREATE TABLE IF NOT EXISTS drawn_numbers (
-            id SERIAL PRIMARY KEY,
-            round_id INTEGER NOT NULL REFERENCES game_rounds(id),
-            number INTEGER NOT NULL CHECK (number BETWEEN 1 AND 75),
-            draw_order INTEGER NOT NULL,
-            drawn_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-            UNIQUE (round_id, number),
-            UNIQUE (round_id, draw_order)
-        )
-    """)
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS drawn_numbers (
+                    id SERIAL PRIMARY KEY,
+                    round_id INTEGER NOT NULL REFERENCES game_rounds(id),
+                    number INTEGER NOT NULL CHECK (number BETWEEN 1 AND 75),
+                    draw_order INTEGER NOT NULL,
+                    drawn_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                    UNIQUE (round_id, number),
+                    UNIQUE (round_id, draw_order)
+                )
+            """)
 
-    cur.execute("""
-        CREATE TABLE IF NOT EXISTS game_winners (
-            id SERIAL PRIMARY KEY,
-            round_id INTEGER NOT NULL REFERENCES game_rounds(id),
-            telegram_user_id BIGINT NOT NULL,
-            card_number INTEGER NOT NULL,
-            win_type VARCHAR(30) NOT NULL,
-            won_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-            UNIQUE (round_id, telegram_user_id, card_number)
-        )
-    """)
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS game_winners (
+                    id SERIAL PRIMARY KEY,
+                    round_id INTEGER NOT NULL REFERENCES game_rounds(id),
+                    telegram_user_id BIGINT NOT NULL,
+                    card_number INTEGER NOT NULL,
+                    win_type VARCHAR(30) NOT NULL,
+                    won_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                    UNIQUE (round_id, telegram_user_id, card_number)
+                )
+            """)
 
-    cur.execute("""
-        ALTER TABLE card_reservations
-            ADD COLUMN IF NOT EXISTS first_name TEXT,
-            ADD COLUMN IF NOT EXISTS username TEXT
-    """)
-    cur.execute("""
-        ALTER TABLE game_winners
-        ADD COLUMN IF NOT EXISTS first_name TEXT,
-        ADD COLUMN IF NOT EXISTS username TEXT
-    """)
-    cur.execute("""
-        CREATE TABLE IF NOT EXISTS players (
-            id SERIAL PRIMARY KEY,
-            telegram_user_id BIGINT NOT NULL UNIQUE,
-            first_name TEXT,
-            username TEXT,
-            status VARCHAR(20) NOT NULL DEFAULT 'active',
-            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-        )
-    """)
+            cur.execute("""
+                ALTER TABLE card_reservations
+                ADD COLUMN IF NOT EXISTS first_name TEXT,
+                ADD COLUMN IF NOT EXISTS username TEXT
+            """)
 
-    conn.commit()
-    cur.close()
-    conn.close()
+            cur.execute("""
+                ALTER TABLE game_winners
+                ADD COLUMN IF NOT EXISTS first_name TEXT,
+                ADD COLUMN IF NOT EXISTS username TEXT
+            """)
 
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS players (
+                    id SERIAL PRIMARY KEY,
+                    telegram_user_id BIGINT NOT NULL UNIQUE,
+                    first_name TEXT,
+                    username TEXT,
+                    status VARCHAR(20) NOT NULL DEFAULT 'active',
+                    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                )
+            """)
 
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS providers (
+                    id SERIAL PRIMARY KEY,
+                    telegram_user_id BIGINT UNIQUE NOT NULL,
+                    first_name TEXT NOT NULL,
+                    username TEXT,
+                    role VARCHAR(30) NOT NULL
+                        CHECK (role IN ('manager', 'support', 'viewer')),
+                    status VARCHAR(20) NOT NULL DEFAULT 'active'
+                        CHECK (status IN ('active', 'inactive', 'suspended')),
+                    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                    approved_at TIMESTAMPTZ
+                )
+            """)
+
+            cur.execute("""
+                ALTER TABLE providers
+                ALTER COLUMN status SET DEFAULT 'pending'
+            """)
+
+            cur.execute("""
+                ALTER TABLE providers
+                DROP CONSTRAINT IF EXISTS providers_status_check
+            """)
+
+            cur.execute("""
+                ALTER TABLE providers
+                ADD CONSTRAINT providers_status_check
+                CHECK (status IN ('pending', 'active', 'inactive', 'suspended'))
+            """)
+
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS provider_invitations (
+                    id SERIAL PRIMARY KEY,
+                    invite_code_hash TEXT UNIQUE NOT NULL,
+                    invited_by BIGINT NOT NULL,
+                    accepted_by BIGINT,
+                    status VARCHAR(20) NOT NULL DEFAULT 'pending'
+                        CHECK (status IN ('pending', 'accepted', 'expired', 'revoked')),
+                    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                    expires_at TIMESTAMPTZ NOT NULL,
+                    accepted_at TIMESTAMPTZ
+                )
+            """)
+
+            cur.execute("""
+                ALTER TABLE provider_invitations
+                ADD COLUMN IF NOT EXISTS role VARCHAR(30)
+                CHECK (role IN ('manager', 'support', 'viewer'))
+            """)
+
+            cur.execute("""
+                ALTER TABLE provider_invitations
+                DROP CONSTRAINT IF EXISTS provider_invitations_status_check
+            """)
+
+            cur.execute("""
+                ALTER TABLE provider_invitations
+                ADD CONSTRAINT provider_invitations_status_check
+                CHECK (status IN ('pending', 'accepted', 'expired', 'revoked'))
+            """)
+
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS provider_activity_logs (
+                    id SERIAL PRIMARY KEY,
+                    actor_telegram_user_id BIGINT NOT NULL,
+                    action VARCHAR(100) NOT NULL,
+                    details JSONB,
+                    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                )
+            """)
+
+        conn.commit()
+
+    finally:
+        conn.close()
 
 
 @app.on_event("startup")

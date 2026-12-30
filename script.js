@@ -148,7 +148,8 @@ const pages = [
     "game",
     "bingoPlay",
     "winnerPage",
-    "adminDashboard"
+    "adminDashboard",
+    "providerDashboard"
 ];
 
 
@@ -245,6 +246,7 @@ function showMenu() {
     drawTimeout = null;
 
     showPage("menu");
+    checkProviderAccess();
 }
 
 
@@ -1516,9 +1518,12 @@ async function showAdminPlayers(page = 1) {
     }
 }
 
-function showAdminMenu() {
+async function showAdminProviders() {
+    showPage("adminDashboard");
+
     const adminHome = document.getElementById("adminHome");
     const adminPlayers = document.getElementById("adminPlayers");
+    const adminProviders = document.getElementById("adminProviders");
     const adminMenu = document.querySelector(".admin-menu");
 
     if (adminHome) {
@@ -1529,10 +1534,335 @@ function showAdminMenu() {
         adminPlayers.style.display = "none";
     }
 
+    if (adminProviders) {
+        adminProviders.style.display = "block";
+    }
+
+    if (adminMenu) {
+        adminMenu.style.setProperty("display", "none", "important");
+    }
+
+    const initData = window.Telegram?.WebApp?.initData;
+
+    if (!initData) {
+        alert("Please open Sheger Bingo through Telegram.");
+        return;
+    }
+
+    try {
+        const response = await fetch(
+            "https://sheger-bingo-46xx.onrender.com/admin-providers",
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    init_data: initData
+                })
+            }
+        );
+
+        if (!response.ok) {
+            throw new Error("Could not load providers.");
+        }
+
+        const data = await response.json();
+
+        const providersList = document.getElementById("adminProvidersList");
+        const providersCount = document.getElementById("adminProvidersCount");
+
+        providersCount.textContent =
+            `Total Providers: ${data.total_providers}`;
+
+        providersList.replaceChildren();
+
+        if (!data.providers || data.providers.length === 0) {
+            providersList.textContent = "No providers registered yet.";
+            return;
+        }
+
+               data.providers.forEach(provider => {
+            const card = document.createElement("div");
+            card.className = "admin-stat-card";
+
+            const name = document.createElement("h3");
+            name.textContent = provider.first_name;
+
+            const username = document.createElement("p");
+            username.textContent = provider.username
+                ? `@${provider.username}`
+                : "No username";
+
+            const role = document.createElement("p");
+            role.textContent = `Role: ${provider.role}`;
+
+            const status = document.createElement("p");
+            status.textContent = `Status: ${provider.status}`;
+
+            card.append(name, username, role, status);
+
+            if (provider.status === "pending") {
+                const approveButton = document.createElement("button");
+                approveButton.textContent = "✓ APPROVE";
+                approveButton.onclick = () =>
+                    adminProviderAction(provider.id, "approve");
+
+                card.appendChild(approveButton);
+            }
+
+            if (provider.status === "active") {
+                const suspendButton = document.createElement("button");
+                suspendButton.textContent = "SUSPEND";
+                suspendButton.onclick = () =>
+                    adminProviderAction(provider.id, "suspend");
+
+                card.appendChild(suspendButton);
+            }
+            if (provider.status === "suspended") {
+                const reactivateButton = document.createElement("button");
+                reactivateButton.textContent = "↻ REACTIVATE";
+                reactivateButton.onclick = () =>
+                    adminProviderAction(provider.id, "reactivate");
+
+                card.appendChild(reactivateButton);
+            }
+
+            providersList.appendChild(card);
+        });
+
+    } catch (error) {
+        console.error("Admin providers error:", error);
+        alert("Could not load provider records.");
+    }
+}
+
+async function createProviderInvite() {
+    const role = document.getElementById("providerRole").value;
+    const resultBox = document.getElementById("providerInviteResult");
+    const codeBox = document.getElementById("providerInviteCode");
+    const initData = window.Telegram?.WebApp?.initData;
+
+    if (!initData) {
+        alert("Please open Sheger Bingo through Telegram.");
+        return;
+    }
+
+    codeBox.textContent = "";
+    resultBox.style.display = "none";
+
+    const oldCopyButton =
+        resultBox.querySelector(".copy-invite-button");
+
+    if (oldCopyButton) {
+        oldCopyButton.remove();
+    }
+
+    try {
+        const response = await fetch(
+            "https://sheger-bingo-46xx.onrender.com/admin-create-provider-invite",
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    init_data: initData,
+                    role: role
+                })
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(
+                data.detail || "Could not create invitation."
+            );
+        }
+
+        codeBox.textContent = data.invite_code;
+        resultBox.style.display = "block";
+
+        const copyButton = document.createElement("button");
+        copyButton.className = "copy-invite-button";
+        copyButton.textContent = "📋 COPY INVITATION CODE";
+
+        copyButton.onclick = async () => {
+            try {
+                await navigator.clipboard.writeText(data.invite_code);
+                alert("Invitation code copied successfully.");
+            } catch (error) {
+                alert("Could not copy code. Please copy it manually.");
+            }
+        };
+
+        resultBox.appendChild(copyButton);
+
+    } catch (error) {
+        console.error("Provider invitation error:", error);
+        alert(error.message || "Could not create invitation.");
+    }
+}
+
+async function adminProviderAction(providerId, action) {
+    const initData = window.Telegram?.WebApp?.initData;
+
+    if (!initData) {
+        alert("Please open Sheger Bingo through Telegram.");
+        return;
+    }
+
+    const actionText = action === "approve" ? "approve" : "suspend";
+
+    if (!confirm(`Are you sure you want to ${actionText} this provider?`)) {
+        return;
+    }
+
+    try {
+        const response = await fetch(
+            "https://sheger-bingo-46xx.onrender.com/admin-provider-approval",
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    init_data: initData,
+                    provider_id: providerId,
+                    action: action
+                })
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.detail || "Provider action failed.");
+        }
+
+        alert(`Provider successfully ${actionText}d.`);
+
+        await showAdminProviders();
+
+    } catch (error) {
+        console.error("Provider action error:", error);
+        alert(error.message || "Could not update provider.");
+    }
+}
+
+function showAdminMenu() {
+    const adminHome = document.getElementById("adminHome");
+    const adminPlayers = document.getElementById("adminPlayers");
+    const adminProviders = document.getElementById("adminProviders");
+    const adminMenu = document.querySelector(".admin-menu");
+
+    if (adminHome) {
+        adminHome.style.display = "none";
+    }
+
+    if (adminPlayers) {
+        adminPlayers.style.display = "none";
+    }
+
+    if (adminProviders) {
+        adminProviders.style.display = "none";
+    }
+
     if (adminMenu) {
         adminMenu.style.setProperty("display", "grid", "important");
     }
 }
 
+async function showProviderDashboard() {
+    showPage("providerDashboard");
+
+    const initData = window.Telegram?.WebApp?.initData;
+
+    if (!initData) {
+        alert("Please open Sheger Bingo through Telegram.");
+        showPage("menu");
+        return;
+    }
+
+    try {
+        const response = await fetch(
+            "https://sheger-bingo-46xx.onrender.com/provider-dashboard-stats",
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    init_data: initData
+                })
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.detail || "Provider access denied.");
+        }
+
+        document.getElementById("providerRoleDisplay").textContent =
+            `Role: ${data.provider_role}`;
+
+        document.getElementById("providerCurrentRound").textContent =
+            data.current_round ?? "No active round";
+
+        document.getElementById("providerGameStatus").textContent =
+            `Status: ${data.current_round_status}`;
+
+        document.getElementById("providerCompletedGames").textContent =
+            data.completed_games;
+
+    } catch (error) {
+        console.error("Provider dashboard error:", error);
+        alert(error.message || "Could not load provider dashboard.");
+        showPage("menu");
+    }
+}
+
+async function checkProviderAccess() {
+    const button = document.getElementById("providerMenuButton");
+    const initData = window.Telegram?.WebApp?.initData;
+
+    if (!button) return;
+
+    button.style.display = "none";
+
+    if (!initData) return;
+
+    try {
+        const response = await fetch(
+            "https://sheger-bingo-46xx.onrender.com/provider-dashboard-stats",
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    init_data: initData
+                })
+            }
+        );
+
+        if (!response.ok) return;
+
+        const data = await response.json();
+
+        if (data.success) {
+            button.style.display = "flex";
+        }
+    } catch (error) {
+        console.error("Provider access check failed:", error);
+    }
+}
+
+function providerLogout() {
+    showPage("menu");
+    checkProviderAccess();
+}
 
 

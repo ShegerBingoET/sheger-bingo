@@ -1814,6 +1814,20 @@ async function showProviderDashboard() {
 
         document.getElementById("providerRoleDisplay").textContent =
             `Role: ${data.provider_role}`;
+        const providerPlayersSection =
+            document.getElementById("providerPlayersSection");
+
+        if (providerPlayersSection) {
+            const canViewPlayers =
+                ["manager", "support"].includes(data.provider_role);
+
+            providerPlayersSection.style.display =
+                canViewPlayers ? "block" : "none";
+        }
+
+        if (["manager", "support"].includes(data.provider_role)) {
+            loadProviderPlayers(1);
+        }
 
         document.getElementById("providerCurrentRound").textContent =
             data.current_round ?? "No active round";
@@ -1828,6 +1842,105 @@ async function showProviderDashboard() {
         console.error("Provider dashboard error:", error);
         alert(error.message || "Could not load provider dashboard.");
         showPage("menu");
+    }
+}
+
+async function loadProviderPlayers(page = 1) {
+    const initData = window.Telegram?.WebApp?.initData;
+
+    if (!initData) {
+        alert("Please open Sheger Bingo through Telegram.");
+        return;
+    }
+
+    const playersList = document.getElementById("providerPlayersList");
+    const totalPlayers = document.getElementById("providerTotalPlayers");
+
+    if (!playersList || !totalPlayers) return;
+
+    playersList.textContent = "Loading players...";
+
+    try {
+        const response = await fetch(
+            "https://sheger-bingo-46xx.onrender.com/provider-players",
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    init_data: initData,
+                    page: page,
+                    page_size: 50
+                })
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.detail || "Could not load players.");
+        }
+
+        totalPlayers.textContent = `Total Players: ${data.total_players}`;
+
+        playersList.innerHTML = "";
+
+        if (!data.players || data.players.length === 0) {
+            playersList.textContent = "No players registered yet.";
+            return;
+        }
+
+        data.players.forEach(player => {
+            const playerCard = document.createElement("div");
+            playerCard.className = "admin-stat-card";
+
+            const name = document.createElement("p");
+            name.textContent = player.first_name || "Unknown";
+
+            const status = document.createElement("p");
+            status.textContent = `Status: ${player.status}`;
+
+            const date = document.createElement("p");
+            date.textContent = player.created_at
+                ? `Registered: ${new Date(player.created_at).toLocaleDateString()}`
+                : "Registration date unavailable";
+
+            playerCard.appendChild(name);
+            playerCard.appendChild(status);
+            playerCard.appendChild(date);
+
+            playersList.appendChild(playerCard);
+        });
+        const pagination = document.createElement("div");
+        pagination.style.display = "flex";
+        pagination.style.justifyContent = "center";
+        pagination.style.gap = "10px";
+        pagination.style.marginTop = "15px";
+
+        if (data.page > 1) {
+            const previousButton = document.createElement("button");
+            previousButton.textContent = "← PREVIOUS";
+            previousButton.onclick = () => loadProviderPlayers(data.page - 1);
+            pagination.appendChild(previousButton);
+        }
+
+        const pageInfo = document.createElement("span");
+        pageInfo.textContent = `Page ${data.page} of ${data.total_pages}`;
+        pagination.appendChild(pageInfo);
+
+        if (data.page < data.total_pages) {
+            const nextButton = document.createElement("button");
+            nextButton.textContent = "NEXT →";
+            nextButton.onclick = () => loadProviderPlayers(data.page + 1);
+            pagination.appendChild(nextButton);
+        }
+
+        playersList.appendChild(pagination);
+
+    } catch (error) {
+        console.error("Provider players error:", error);
+        playersList.textContent = error.message || "Could not load players.";
     }
 }
 

@@ -173,22 +173,6 @@ class ProviderRoleChangeRequest(BaseModel):
     provider_id: int
     new_role: str
 
-    @field_validator("action")
-    @classmethod
-    def validate_action(cls, value):
-        if value not in ("approve", "suspend", "reactivate"):
-            raise ValueError("Invalid provider action")
-        return value
-
-    @field_validator("action")
-    @classmethod
-    def validate_action(cls, value):
-        if value not in ("approve", "suspend"):
-            raise ValueError("Invalid provider action")
-        return value
-
-
-
 class WinnerRequest(BaseModel):
     init_data: str
     round_id: int

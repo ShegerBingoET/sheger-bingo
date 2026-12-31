@@ -1849,7 +1849,10 @@ async function checkProviderAccess() {
             }
         );
 
-        if (!response.ok) return;
+        if (!response.ok) {
+            console.warn("Provider access HTTP status:", response.status);
+            return;
+        }
 
         const data = await response.json();
 
@@ -1860,6 +1863,9 @@ async function checkProviderAccess() {
         console.error("Provider access check failed:", error);
     }
 }
+document.addEventListener("DOMContentLoaded", () => {
+    checkProviderAccess();
+});
 
 function providerLogout() {
     showPage("menu");

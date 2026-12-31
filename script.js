@@ -1525,10 +1525,14 @@ async function showAdminProviders() {
     const adminHome = document.getElementById("adminHome");
     const adminPlayers = document.getElementById("adminPlayers");
     const adminProviders = document.getElementById("adminProviders");
+    const historyPage = document.getElementById("adminProviderRoleHistory");
     const adminMenu = document.querySelector(".admin-menu");
 
     if (adminHome) {
         adminHome.style.display = "none";
+    }
+    if (historyPage) {
+        historyPage.style.display = "none";
     }
 
     if (adminPlayers) {
@@ -1662,6 +1666,116 @@ async function showAdminProviders() {
     } catch (error) {
         console.error("Admin providers error:", error);
         alert("Could not load provider records.");
+    }
+}
+
+async function showAdminProviderRoleHistory() {
+    showPage("adminDashboard");
+
+    const adminHome = document.getElementById("adminHome");
+    const adminPlayers = document.getElementById("adminPlayers");
+    const adminProviders = document.getElementById("adminProviders");
+    const historyPage = document.getElementById("adminProviderRoleHistory");
+    const adminMenu = document.querySelector(".admin-menu");
+
+    if (adminHome) adminHome.style.display = "none";
+    if (adminPlayers) adminPlayers.style.display = "none";
+    if (adminProviders) adminProviders.style.display = "none";
+    if (adminMenu) {
+        adminMenu.style.setProperty("display", "none", "important");
+    }
+
+    historyPage.style.display = "block";
+
+    const historyList = document.getElementById(
+        "adminProviderRoleHistoryList"
+    );
+
+    const historyCount = document.getElementById(
+        "adminProviderRoleHistoryCount"
+    );
+
+    const initData = window.Telegram?.WebApp?.initData;
+
+    if (!initData) {
+        alert("Please open Sheger Bingo through Telegram.");
+        return;
+    }
+
+    historyList.textContent = "Loading role change history...";
+
+    try {
+        const response = await fetch(
+            "https://sheger-bingo-46xx.onrender.com/admin-provider-role-history",
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    init_data: initData
+                })
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(
+                data.detail || "Could not load role change history."
+            );
+        }
+
+        historyList.replaceChildren();
+
+        const history = data.history || [];
+
+        historyCount.textContent =
+            `Total Role Changes: ${history.length}`;
+
+        if (history.length === 0) {
+            historyList.textContent = "No role changes recorded yet.";
+            return;
+        }
+
+        history.forEach(item => {
+            const card = document.createElement("div");
+            card.className = "admin-stat-card";
+
+            const name = document.createElement("h3");
+            name.textContent = item.first_name || "Unknown Provider";
+
+            const oldRole = document.createElement("p");
+            oldRole.textContent = `Old Role: ${item.old_role}`;
+
+            const newRole = document.createElement("p");
+            newRole.textContent = `New Role: ${item.new_role}`;
+
+            const changedBy = document.createElement("p");
+            changedBy.textContent = `Changed By: ${item.changed_by}`;
+
+            const date = document.createElement("p");
+            date.textContent = `Date: ${
+                item.created_at
+                    ? new Date(item.created_at).toLocaleString()
+                    : "Unknown"
+            }`;
+
+            card.append(
+                name,
+                oldRole,
+                newRole,
+                changedBy,
+                date
+            );
+
+            historyList.appendChild(card);
+        });
+
+    } catch (error) {
+        console.error("Provider role history error:", error);
+        historyList.textContent = "Could not load role change history.";
+        alert(error.message || "Could not load role change history.");
     }
 }
 

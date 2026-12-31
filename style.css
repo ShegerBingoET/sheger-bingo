@@ -1141,3 +1141,49 @@ input {
     overflow-wrap: anywhere;
     user-select: text;
 }
+
+/* PROVIDER INVITATION PAGE */
+#providerInvite {
+    width: 100%;
+    max-width: 500px;
+    margin: 0 auto;
+    padding: 20px;
+    box-sizing: border-box;
+    color: #ffffff;
+    text-align: center;
+}
+
+#providerInvite h2 {
+    color: #F5C95B;
+    margin-bottom: 18px;
+}
+
+#providerInvite p {
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+#providerInvite input {
+    width: 100%;
+    min-height: 46px;
+    padding: 12px;
+    margin: 14px 0;
+    box-sizing: border-box;
+    background: #171936;
+    color: #ffffff;
+    border: 1px solid #d9ac43;
+    border-radius: 8px;
+    font-size: 15px;
+}
+
+#providerInvite button {
+    width: 100%;
+    min-height: 44px;
+    margin: 8px 0;
+    padding: 10px;
+    background: #30245f;
+    color: #F5C95B;
+    border: 1px solid #d9ac43;
+    border-radius: 8px;
+    font-weight: bold;
+}

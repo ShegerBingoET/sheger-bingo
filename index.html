@@ -62,6 +62,14 @@
     <span>PROVIDER ACCESS</span>
 
 </button>
+
+<button class="menu-btn"
+        id="providerInviteMenuButton"
+        onclick="showProviderInvite()">
+    ✉️
+    <span>ACCEPT STAFF INVITATION</span>
+</button>
+
     </div>
 
     <footer class="home-footer">
@@ -462,6 +470,34 @@
     </button>
 
 </div>        
+
+<!-- PROVIDER INVITATION PAGE -->
+<div id="providerInvite" style="display:none;">
+
+    <h2>✉️ ACCEPT STAFF INVITATION</h2>
+
+    <p>
+        Enter the invitation code provided by the Sheger Bingo Admin.
+    </p>
+
+    <input
+        type="text"
+        id="providerInviteCodeInput"
+        placeholder="Enter invitation code"
+        autocomplete="off"
+    >
+
+    <button onclick="acceptProviderInvitation()">
+        ✓ ACCEPT INVITATION
+    </button>
+
+    <button onclick="showMenu()">
+        ⬅ BACK TO MENU
+    </button>
+
+    <p id="providerInviteMessage"></p>
+
+</div>
 
 <script src="script.js"></script>
 </body>

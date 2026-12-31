@@ -1805,6 +1805,12 @@ async function showProviderDashboard() {
         if (!response.ok) {
             throw new Error(data.detail || "Provider access denied.");
         }
+        const providerName =
+            window.Telegram?.WebApp?.initDataUnsafe?.user?.first_name
+            || "Provider";
+
+        document.getElementById("providerWelcome").textContent =
+              `Welcome, ${providerName}`;
 
         document.getElementById("providerRoleDisplay").textContent =
             `Role: ${data.provider_role}`;

@@ -168,6 +168,11 @@ class ProviderApprovalRequest(BaseModel):
     provider_id: int
     action: str
 
+class ProviderRoleChangeRequest(BaseModel):
+    init_data: str
+    provider_id: int
+    new_role: str
+
     @field_validator("action")
     @classmethod
     def validate_action(cls, value):
@@ -614,6 +619,109 @@ def admin_provider_approval(request: ProviderApprovalRequest):
                 "first_name": provider[1],
                 "role": provider[2],
                 "status": provider[3]
+            }
+        }
+
+    finally:
+        conn.close()
+
+@app.post("/admin-provider-role")
+def admin_provider_role(request: ProviderRoleChangeRequest):
+    user = verify_telegram(request.init_data)
+
+    if not user:
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid Telegram user"
+        )
+
+    admin_id = os.environ.get("ADMIN_TELEGRAM_ID")
+
+    if not admin_id or str(user.get("id")) != admin_id:
+        raise HTTPException(
+            status_code=403,
+            detail="Access denied"
+        )
+
+    allowed_transitions = {
+        "viewer": ["support"],
+        "support": ["viewer", "manager"],
+        "manager": ["support"]
+    }
+
+    if request.new_role not in ("viewer", "support", "manager"):
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid role"
+        )
+
+    conn = psycopg2.connect(os.environ["DATABASE_URL"])
+
+    try:
+        with conn:
+            with conn.cursor() as cur:
+                cur.execute("""
+                   SELECT id, first_name, role
+                   FROM providers
+                   WHERE id = %s
+                   AND status = 'active'
+                   FOR UPDATE
+                """, (request.provider_id,))
+
+                provider = cur.fetchone()
+
+                if not provider:
+                    raise HTTPException(
+                        status_code=404,
+                        detail="Provider not found"
+                    )
+
+                old_role = provider[2]
+
+                if request.new_role not in allowed_transitions.get(old_role, []):
+                    raise HTTPException(
+                        status_code=400,
+                        detail="Role transition not allowed"
+                    )
+
+                cur.execute("""
+                    UPDATE providers
+                    SET role = %s
+                    WHERE id = %s
+                    RETURNING id, first_name, role, status
+                """, (
+                    request.new_role,
+                    request.provider_id
+                ))
+
+                updated_provider = cur.fetchone()
+
+                cur.execute("""
+                    INSERT INTO provider_activity_logs (
+                        actor_telegram_user_id,
+                        action,
+                        details
+                    )
+                    VALUES (%s, %s, %s)
+                """, (
+                    user.get("id"),
+                    "provider_role_changed",
+                    json.dumps({
+                        "provider_id": updated_provider[0],
+                        "first_name": updated_provider[1],
+                        "old_role": old_role,
+                        "new_role": updated_provider[2]
+                    })
+                ))
+
+        return {
+            "success": True,
+            "provider": {
+                "id": updated_provider[0],
+                "first_name": updated_provider[1],
+                "old_role": old_role,
+                "role": updated_provider[2],
+                "status": updated_provider[3]
             }
         }
 

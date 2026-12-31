@@ -1602,6 +1602,33 @@ async function showAdminProviders() {
             status.textContent = `Status: ${provider.status}`;
 
             card.append(name, username, role, status);
+            const roleOptions = {
+                viewer: ["support"],
+                support: ["viewer", "manager"],
+                manager: ["support"]
+            };
+
+            const allowedRoles = roleOptions[provider.role] || [];
+
+            if (allowedRoles.length > 0) {
+                const roleSelect = document.createElement("select");
+                roleSelect.className = "provider-role-select";
+
+                allowedRoles.forEach(newRole => {
+                    const option = document.createElement("option");
+                    option.value = newRole;
+                    option.textContent = newRole.toUpperCase();
+                    roleSelect.appendChild(option);
+                });
+
+                const changeRoleButton = document.createElement("button");
+                changeRoleButton.textContent = "CHANGE ROLE";
+
+                changeRoleButton.onclick = () =>
+                    adminProviderRoleChange(provider.id, roleSelect.value);
+
+                card.append(roleSelect, changeRoleButton);
+            }
 
             if (provider.status === "pending") {
                 const approveButton = document.createElement("button");
@@ -1637,6 +1664,8 @@ async function showAdminProviders() {
         alert("Could not load provider records.");
     }
 }
+
+
 
 async function createProviderInvite() {
     const role = document.getElementById("providerRole").value;
@@ -1749,6 +1778,50 @@ async function adminProviderAction(providerId, action) {
     } catch (error) {
         console.error("Provider action error:", error);
         alert(error.message || "Could not update provider.");
+    }
+}
+
+async function adminProviderRoleChange(providerId, newRole) {
+    const initData = window.Telegram?.WebApp?.initData;
+
+    if (!initData) {
+        alert("Please open Sheger Bingo through Telegram.");
+        return;
+    }
+
+    if (!confirm(`Are you sure you want to change this provider's role to ${newRole}?`)) {
+        return;
+    }
+
+    try {
+        const response = await fetch(
+            "https://sheger-bingo-46xx.onrender.com/admin-provider-role",
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    init_data: initData,
+                    provider_id: providerId,
+                    new_role: newRole
+                })
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.detail || "Could not change provider role.");
+        }
+
+        alert(`Provider role successfully changed to ${newRole}.`);
+
+        await showAdminProviders();
+
+    } catch (error) {
+        console.error("Provider role change error:", error);
+        alert(error.message || "Could not change provider role.");
     }
 }
 

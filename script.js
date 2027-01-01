@@ -1945,6 +1945,7 @@ function showAdminMenu() {
     const adminHome = document.getElementById("adminHome");
     const adminPlayers = document.getElementById("adminPlayers");
     const adminProviders = document.getElementById("adminProviders");
+    const historyPage = document.getElementById("adminProviderRoleHistory");
     const adminMenu = document.querySelector(".admin-menu");
 
     if (adminHome) {
@@ -1959,78 +1960,12 @@ function showAdminMenu() {
         adminProviders.style.display = "none";
     }
 
+    if (historyPage) {
+        historyPage.style.display = "none";
+    }
+
     if (adminMenu) {
         adminMenu.style.setProperty("display", "grid", "important");
-    }
-}
-
-async function showProviderDashboard() {
-    showPage("providerDashboard");
-
-    const initData = window.Telegram?.WebApp?.initData;
-
-    if (!initData) {
-        alert("Please open Sheger Bingo through Telegram.");
-        showPage("menu");
-        return;
-    }
-
-    try {
-        const response = await fetch(
-            "https://sheger-bingo-46xx.onrender.com/provider-dashboard-stats",
-            {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify({
-                    init_data: initData
-                })
-            }
-        );
-
-        const data = await response.json();
-
-        if (!response.ok) {
-            throw new Error(data.detail || "Provider access denied.");
-        }
-        const providerName =
-            window.Telegram?.WebApp?.initDataUnsafe?.user?.first_name
-            || "Provider";
-
-        document.getElementById("providerWelcome").textContent =
-              `Welcome, ${providerName}`;
-
-        document.getElementById("providerRoleDisplay").textContent =
-            `Role: ${data.provider_role}`;
-        const providerPlayersSection =
-            document.getElementById("providerPlayersSection");
-
-        if (providerPlayersSection) {
-            const canViewPlayers =
-                ["manager", "support"].includes(data.provider_role);
-
-            providerPlayersSection.style.display =
-                canViewPlayers ? "block" : "none";
-        }
-
-        if (["manager", "support"].includes(data.provider_role)) {
-            loadProviderPlayers(1);
-        }
-
-        document.getElementById("providerCurrentRound").textContent =
-            data.current_round ?? "No active round";
-
-        document.getElementById("providerGameStatus").textContent =
-            `Status: ${data.current_round_status}`;
-
-        document.getElementById("providerCompletedGames").textContent =
-            data.completed_games;
-
-    } catch (error) {
-        console.error("Provider dashboard error:", error);
-        alert(error.message || "Could not load provider dashboard.");
-        showPage("menu");
     }
 }
 

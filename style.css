@@ -953,6 +953,20 @@ input {
     margin: 10px 0;
 }
 
+#adminSystemStatus {
+    font-size: 16px;
+    margin: 10px 0;
+}
+
+#adminRecentActivity {
+    color: white;
+    font-size: 14px;
+    line-height: 1.6;
+    margin-top: 10px;
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+}
+
 #adminHome > h3 {
     color: #F5C95B;
     margin-top: 25px;

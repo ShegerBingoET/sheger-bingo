@@ -146,15 +146,24 @@ class AdminPlayersRequest(BaseModel):
     page: int = 1
     page_size: int = 100
 
+
 class ProviderInviteRequest(BaseModel):
     init_data: str
     role: str
+    invited_telegram_user_id: int
 
     @field_validator("role")
     @classmethod
     def validate_role(cls, value):
         if value not in ("manager", "support", "viewer"):
             raise ValueError("Invalid provider role")
+        return value
+
+    @field_validator("invited_telegram_user_id")
+    @classmethod
+    def validate_telegram_id(cls, value):
+        if value <= 0:
+            raise ValueError("Invalid Telegram User ID")
         return value
 
 
@@ -178,6 +187,119 @@ class WinnerRequest(BaseModel):
     round_id: int
     card_number: int
     win_type: str
+
+
+@app.post("/admin-create-provider-invite")
+def admin_create_provider_invite(request: ProviderInviteRequest):
+    user = verify_telegram(request.init_data)
+
+    if not user:
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid Telegram user"
+        )
+
+    admin_id = os.environ.get("ADMIN_TELEGRAM_ID")
+
+    if not admin_id or str(user.get("id")) != admin_id:
+        raise HTTPException(
+            status_code=403,
+            detail="Access denied"
+        )
+
+    invite_code = create_provider_invite_code()
+    invite_hash = hash_provider_invite_code(invite_code)
+
+    conn = psycopg2.connect(os.environ["DATABASE_URL"])
+
+    try:
+        with conn:
+            with conn.cursor() as cur:
+                cur.execute("""
+                    INSERT INTO provider_invitations (
+                        invite_code_hash,
+                        invited_by,
+                        invited_telegram_user_id,
+                        role,
+                        expires_at
+                    )
+                    VALUES (
+                        %s, %s, %s, %s,
+                        NOW() + INTERVAL '24 hours'
+                    )
+                    RETURNING id
+                """, (
+                    invite_hash,
+                    user.get("id"),
+                    request.invited_telegram_user_id,
+                    request.role
+                ))
+
+                invitation_id = cur.fetchone()[0]
+
+                cur.execute("""
+                    INSERT INTO provider_activity_logs (
+                        actor_telegram_user_id,
+                        action,
+                        details
+                    )
+                    VALUES (%s, %s, %s)
+                """, (
+                    user.get("id"),
+                    "provider_invitation_created",
+                    json.dumps({
+                        "invitation_id": invitation_id,
+                        "role": request.role,
+                        "invited_telegram_user_id":
+                            request.invited_telegram_user_id
+                    })
+                ))
+
+        return {
+            "success": True,
+            "invitation_id": invitation_id,
+            "invite_code": invite_code,
+            "role": request.role,
+            "expires_in_hours": 24
+        }
+
+    finally:
+        conn.close()
+
+
+@app.post("/provider-invitation-status")
+def provider_invitation_status(request: AdminCheckRequest):
+    user = verify_telegram(request.init_data)
+
+    if not user:
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid Telegram user"
+        )
+
+    conn = psycopg2.connect(os.environ["DATABASE_URL"])
+
+    try:
+        with conn.cursor() as cur:
+            cur.execute("""
+                SELECT EXISTS (
+                    SELECT 1
+                    FROM provider_invitations
+                    WHERE invited_telegram_user_id = %s
+                      AND status = 'pending'
+                      AND expires_at > NOW()
+                )
+            """, (user.get("id"),))
+
+            has_invitation = cur.fetchone()[0]
+
+        return {
+            "has_invitation": has_invitation
+        }
+
+    finally:
+        conn.close()
+
 
 @app.post("/register-player")
 def register_player(request: AdminCheckRequest):
@@ -355,70 +477,7 @@ def hash_provider_invite_code(invite_code):
     ).hexdigest()
 
 
-@app.post("/admin-create-provider-invite")
-def admin_create_provider_invite(request: ProviderInviteRequest):
-    user = verify_telegram(request.init_data)
 
-    if not user:
-        raise HTTPException(status_code=401, detail="Invalid Telegram user")
-
-    admin_id = os.environ.get("ADMIN_TELEGRAM_ID")
-
-    if not admin_id or str(user.get("id")) != admin_id:
-        raise HTTPException(status_code=403, detail="Access denied")
-
-    allowed_roles = ("manager", "support", "viewer")
-
-    if request.role not in allowed_roles:
-        raise HTTPException(status_code=400, detail="Invalid provider role")
-
-    invite_code = create_provider_invite_code()
-    invite_hash = hash_provider_invite_code(invite_code)
-
-    conn = psycopg2.connect(os.environ["DATABASE_URL"])
-
-    try:
-        with conn:
-            with conn.cursor() as cur:
-                cur.execute("""
-                    INSERT INTO provider_invitations (
-                        invite_code_hash,
-                        invited_by,
-                        role,
-                        expires_at
-                    )
-                    VALUES (%s, %s, %s, NOW() + INTERVAL '24 hours')
-                    RETURNING id
-                """, (invite_hash, user.get("id"), request.role))
-
-                invitation_id = cur.fetchone()[0]
-
-                cur.execute("""
-                    INSERT INTO provider_activity_logs (
-                        actor_telegram_user_id,
-                        action,
-                        details
-                    )
-                    VALUES (%s, %s, %s)
-                """, (
-                    user.get("id"),
-                    "provider_invitation_created",
-                    json.dumps({
-                        "invitation_id": invitation_id,
-                        "role": request.role
-                    })
-                ))
-
-        return {
-            "success": True,
-            "invitation_id": invitation_id,
-            "invite_code": invite_code,
-            "role": request.role,
-            "expires_in_hours": 24
-        }
-
-    finally:
-        conn.close()
 
 @app.post("/provider-accept-invite")
 def provider_accept_invite(request: ProviderAcceptRequest):
@@ -434,7 +493,7 @@ def provider_accept_invite(request: ProviderAcceptRequest):
         with conn:
             with conn.cursor() as cur:
                 cur.execute("""
-                    SELECT id, role, status
+                    SELECT id, role, status, invited_telegram_user_id
                     FROM provider_invitations
                     WHERE invite_code_hash = %s
                     FOR UPDATE
@@ -443,9 +502,19 @@ def provider_accept_invite(request: ProviderAcceptRequest):
                 invitation = cur.fetchone()
 
                 if not invitation:
-                    raise HTTPException(status_code=404, detail="Invitation not found")
+                    raise HTTPException(
+                        status_code=404,
+                        detail="Invitation not found"
+                    )
 
-                invitation_id, role, status = invitation
+                invitation_id, role, status, invited_telegram_user_id = invitation
+
+                if invited_telegram_user_id != user.get("id"):
+                    raise HTTPException(
+                        status_code=403,
+                        detail="This invitation was issued to another Telegram user"
+                    )
+
                 cur.execute("""
                     SELECT id
                     FROM providers
@@ -469,15 +538,15 @@ def provider_accept_invite(request: ProviderAcceptRequest):
                 cur.execute("""
                     UPDATE provider_invitations
                     SET status = 'accepted',
-                    accepted_by = %s,
-                    accepted_at = NOW()
+                        accepted_by = %s,
+                        accepted_at = NOW()
                     WHERE id = %s
                       AND status = 'pending'
                       AND expires_at > NOW()
                 """, (
                     user.get("id"),
-                   invitation_id
-                   ))
+                    invitation_id
+                ))
 
                 if cur.rowcount != 1:
                     raise HTTPException(
@@ -500,6 +569,7 @@ def provider_accept_invite(request: ProviderAcceptRequest):
                     user.get("username"),
                     role
                 ))
+
                 cur.execute("""
                     INSERT INTO provider_activity_logs (
                         actor_telegram_user_id,
@@ -523,6 +593,8 @@ def provider_accept_invite(request: ProviderAcceptRequest):
 
     finally:
         conn.close()
+
+
 
 @app.post("/admin-provider-approval")
 def admin_provider_approval(request: ProviderApprovalRequest):
@@ -1702,6 +1774,12 @@ def create_tables():
                     expires_at TIMESTAMPTZ NOT NULL,
                     accepted_at TIMESTAMPTZ
                 )
+            """)
+
+
+            cur.execute("""
+                ALTER TABLE provider_invitations
+                ADD COLUMN IF NOT EXISTS invited_telegram_user_id BIGINT
             """)
 
             cur.execute("""

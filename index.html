@@ -63,12 +63,15 @@
 
 </button>
 
+
 <button class="menu-btn"
         id="providerInviteMenuButton"
+        style="display:none;"
         onclick="showProviderInvite()">
     ✉️
     <span>ACCEPT STAFF INVITATION</span>
 </button>
+
 
     </div>
 
@@ -336,13 +339,21 @@
 
         </div>
 
-        <h3>🖥️ SYSTEM STATUS</h3>
-        <p id="adminSystemStatus">Checking...</p>
+    <div class="admin-stats">
 
+        <div class="admin-stat-card">
+            <h3>🖥️ SYSTEM STATUS</h3>
+            <p id="adminSystemStatus">Checking...</p>
+    </div>
+
+    <div class="admin-stat-card">
         <h3>📜 RECENT ACTIVITY</h3>
         <div id="adminRecentActivity">
             No recent activity.
         </div>
+    </div>
+
+</div>
 
     </div>
 
@@ -402,6 +413,14 @@
 
         <h3>➕ INVITE NEW PROVIDER</h3>
 
+        <label for="providerTelegramId">Invited Person Telegram ID:</label>
+
+            <input
+            type="number"
+            id="providerTelegramId"
+            placeholder="Enter Telegram User ID"
+            required
+>
         <label for="providerRole">Select Provider Role:</label>
 
         <select id="providerRole">

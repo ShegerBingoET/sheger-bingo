@@ -712,6 +712,64 @@ def admin_provider_role(request: ProviderRoleChangeRequest):
     finally:
         conn.close()
 
+@app.post("/admin-provider-role-history")
+def admin_provider_role_history(request: AdminCheckRequest):
+    user = verify_telegram(request.init_data)
+
+    if not user:
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid Telegram user"
+        )
+
+    admin_id = os.environ.get("ADMIN_TELEGRAM_ID")
+
+    if not admin_id or str(user.get("id")) != admin_id:
+        raise HTTPException(
+            status_code=403,
+            detail="Access denied"
+        )
+
+    conn = psycopg2.connect(os.environ["DATABASE_URL"])
+
+    try:
+        with conn.cursor() as cur:
+            cur.execute("""
+                SELECT
+                    id,
+                    details,
+                    created_at
+                FROM provider_activity_logs
+                WHERE action = 'provider_role_changed'
+                ORDER BY created_at DESC
+                LIMIT 100
+            """)
+
+            rows = cur.fetchall()
+
+        history = []
+
+        for row in rows:
+            details = row[1] or {}
+
+            history.append({
+                "id": row[0],
+                "provider_id": details.get("provider_id"),
+                "first_name": details.get("first_name"),
+                "old_role": details.get("old_role"),
+                "new_role": details.get("new_role"),
+                "changed_by": "Admin",
+                "created_at": row[2].isoformat()
+            })
+
+        return {
+            "success": True,
+            "history": history
+        }
+
+    finally:
+        conn.close()
+
 @app.post("/admin-providers")
 def admin_providers(request: AdminCheckRequest):
     user = verify_telegram(request.init_data)

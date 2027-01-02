@@ -239,6 +239,7 @@ async function checkAdminButton() {
     }
 }
 
+
 function showMenu() {
     clearInterval(drawInterval);
     clearInterval(selectionInterval);
@@ -249,8 +250,11 @@ function showMenu() {
     drawTimeout = null;
 
     showPage("menu");
+
     checkProviderAccess();
+    checkProviderInvitationAccess();
 }
+
 
 
 
@@ -1783,14 +1787,27 @@ async function showAdminProviderRoleHistory() {
 
 
 
+
 async function createProviderInvite() {
     const role = document.getElementById("providerRole").value;
-    const resultBox = document.getElementById("providerInviteResult");
-    const codeBox = document.getElementById("providerInviteCode");
+    const telegramIdInput =
+        document.getElementById("providerTelegramId");
+    const resultBox =
+        document.getElementById("providerInviteResult");
+    const codeBox =
+        document.getElementById("providerInviteCode");
     const initData = window.Telegram?.WebApp?.initData;
+
+    const invitedTelegramId = telegramIdInput.value.trim();
 
     if (!initData) {
         alert("Please open Sheger Bingo through Telegram.");
+        return;
+    }
+
+    if (!/^[1-9]\d*$/.test(invitedTelegramId)) {
+        alert("Please enter a valid Telegram User ID.");
+        telegramIdInput.focus();
         return;
     }
 
@@ -1814,7 +1831,8 @@ async function createProviderInvite() {
                 },
                 body: JSON.stringify({
                     init_data: initData,
-                    role: role
+                    role: role,
+                    invited_telegram_user_id: Number(invitedTelegramId)
                 })
             }
         );
@@ -1850,6 +1868,7 @@ async function createProviderInvite() {
         alert(error.message || "Could not create invitation.");
     }
 }
+
 
 async function adminProviderAction(providerId, action) {
     const initData = window.Telegram?.WebApp?.initData;
@@ -2068,6 +2087,45 @@ async function loadProviderPlayers(page = 1) {
     }
 }
 
+
+async function checkProviderInvitationAccess() {
+    const button = document.getElementById("providerInviteMenuButton");
+    const initData = window.Telegram?.WebApp?.initData;
+
+    if (!button) return;
+
+    button.style.display = "none";
+
+    if (!initData) return;
+
+    try {
+        const response = await fetch(
+            "https://sheger-bingo-46xx.onrender.com/provider-invitation-status",
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    init_data: initData
+                })
+            }
+        );
+
+        if (!response.ok) return;
+
+        const data = await response.json();
+
+        if (data.has_invitation === true) {
+            button.style.display = "flex";
+        }
+
+    } catch (error) {
+        console.error("Provider invitation access check failed:", error);
+    }
+}
+
+
 async function checkProviderAccess() {
     const button = document.getElementById("providerMenuButton");
     const initData = window.Telegram?.WebApp?.initData;
@@ -2108,6 +2166,7 @@ async function checkProviderAccess() {
 }
 document.addEventListener("DOMContentLoaded", () => {
     checkProviderAccess();
+    checkProviderInvitationAccess();
 });
 
 function providerLogout() {
@@ -2115,20 +2174,66 @@ function providerLogout() {
     checkProviderAccess();
 }
 
-function showProviderInvite() {
-    showPage("providerInvite");
 
+async function showProviderInvite() {
+    const initData = window.Telegram?.WebApp?.initData;
     const codeInput = document.getElementById("providerInviteCodeInput");
     const message = document.getElementById("providerInviteMessage");
 
-    if (codeInput) {
-        codeInput.value = "";
+    if (!initData) {
+        alert("Please open Sheger Bingo through Telegram.");
+        return;
     }
 
     if (message) {
-        message.textContent = "";
+        message.textContent = "Checking invitation...";
+    }
+
+    try {
+        const response = await fetch(
+            "https://sheger-bingo-46xx.onrender.com/provider-invitation-status",
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    init_data: initData
+                })
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(
+                data.detail || "Could not check invitation."
+            );
+        }
+
+        if (!data.has_invitation) {
+            alert("You do not have a valid staff invitation.");
+            showMenu();
+            return;
+        }
+
+        showPage("providerInvite");
+
+        if (codeInput) {
+            codeInput.value = "";
+        }
+
+        if (message) {
+            message.textContent = "";
+        }
+
+    } catch (error) {
+        console.error("Provider invitation check error:", error);
+        alert(error.message || "Could not check invitation.");
+        showMenu();
     }
 }
+
 
 
 async function acceptProviderInvitation() {

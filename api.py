@@ -177,6 +177,20 @@ class ProviderApprovalRequest(BaseModel):
     provider_id: int
     action: str
 
+    @field_validator("action")
+    @classmethod
+    def validate_action(cls, value):
+        if value not in ("approve", "suspend", "reactivate", "remove"):
+            raise ValueError("Invalid provider action")
+        return value
+
+    @field_validator("provider_id")
+    @classmethod
+    def validate_provider_id(cls, value):
+        if value <= 0:
+            raise ValueError("Invalid provider ID")
+        return value
+
 class ProviderRoleChangeRequest(BaseModel):
     init_data: str
     provider_id: int
@@ -601,17 +615,33 @@ def admin_provider_approval(request: ProviderApprovalRequest):
     user = verify_telegram(request.init_data)
 
     if not user:
-        raise HTTPException(status_code=401, detail="Invalid Telegram user")
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid Telegram user"
+        )
 
     admin_id = os.environ.get("ADMIN_TELEGRAM_ID")
 
     if not admin_id or str(user.get("id")) != admin_id:
-        raise HTTPException(status_code=403, detail="Access denied")
+        raise HTTPException(
+            status_code=403,
+            detail="Access denied"
+        )
 
-    if request.action not in ("approve", "suspend", "reactivate"):
-       raise HTTPException(status_code=400, detail="Invalid action")
+    actions = {
+        "approve": ("active", ["pending"]),
+        "suspend": ("suspended", ["active"]),
+        "reactivate": ("active", ["suspended"]),
+        "remove": ("removed", ["active", "suspended", "inactive"])
+    }
 
-    new_status = "suspended" if request.action == "suspend" else "active"
+    if request.action not in actions:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid action"
+        )
+
+    new_status, allowed_statuses = actions[request.action]
 
     conn = psycopg2.connect(os.environ["DATABASE_URL"])
 
@@ -622,32 +652,26 @@ def admin_provider_approval(request: ProviderApprovalRequest):
                     UPDATE providers
                     SET status = %s,
                         approved_at = CASE
-                            WHEN %s = 'active' THEN NOW()
+                            WHEN %s = 'active'
+                            THEN COALESCE(approved_at, NOW())
                             ELSE approved_at
                         END
                     WHERE id = %s
-                      AND (
-                          (%s = 'active' AND status = 'pending')
-                          OR
-                          (%s = 'suspended' AND status = 'active')
-                          OR
-                          (%s = 'active' AND status = 'suspended')
-                      )
+                      AND status = ANY(%s)
                     RETURNING id, first_name, role, status
                 """, (
                     new_status,
                     new_status,
                     request.provider_id,
-                    new_status,
-                    new_status,
-                    new_status
+                    allowed_statuses
                 ))
+
                 provider = cur.fetchone()
 
                 if not provider:
                     raise HTTPException(
                         status_code=404,
-                        detail="Provider not found"
+                        detail="Provider not found or action not allowed"
                     )
 
                 cur.execute("""
@@ -1744,6 +1768,23 @@ def create_tables():
                     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
                     approved_at TIMESTAMPTZ
                 )
+            """)
+
+            cur.execute("""
+                ALTER TABLE providers
+                DROP CONSTRAINT IF EXISTS providers_status_check
+            """)
+
+            cur.execute("""
+                ALTER TABLE providers
+                ADD CONSTRAINT providers_status_check
+                CHECK (status IN (
+                    'pending',
+                    'active',
+                    'inactive',
+                    'suspended',
+                    'removed'
+                ))
             """)
 
             cur.execute("""

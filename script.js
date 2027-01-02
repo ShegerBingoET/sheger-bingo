@@ -1613,12 +1613,16 @@ async function showAdminProviders() {
 
             card.append(name, username, role, status);
             const roleOptions = {
-                viewer: ["support"],
-                support: ["viewer", "manager"],
-                manager: ["support"]
-            };
+                 viewer: ["support"],
+                 support: ["viewer", "manager"],
+                 manager: ["support"]
+        };
 
-            const allowedRoles = roleOptions[provider.role] || [];
+            const allowedRoles =
+                provider.status === "active"
+                    ? (roleOptions[provider.role] || [])
+                    : [];
+
 
             if (allowedRoles.length > 0) {
                 const roleSelect = document.createElement("select");
@@ -1664,6 +1668,24 @@ async function showAdminProviders() {
                     adminProviderAction(provider.id, "reactivate");
 
                 card.appendChild(reactivateButton);
+            }
+            if (
+                provider.status === "active" ||
+                provider.status === "suspended" ||
+                provider.status === "inactive"
+            ) {
+               const removeButton = document.createElement("button");
+               removeButton.textContent = "✕ REMOVE";
+               removeButton.onclick = () =>
+                    adminProviderAction(provider.id, "remove");
+
+               card.appendChild(removeButton);
+            }
+
+            if (provider.status === "removed") {
+                const removedNotice = document.createElement("p");
+                removedNotice.textContent = "PROVIDER REMOVED — ACCESS DISABLED";
+                card.appendChild(removedNotice);
             }
 
             providersList.appendChild(card);
@@ -1878,9 +1900,31 @@ async function adminProviderAction(providerId, action) {
         return;
     }
 
-    const actionText = action === "approve" ? "approve" : "suspend";
+    const actionMessages = {
+        approve: "approve",
+        suspend: "suspend",
+        reactivate: "reactivate",
+        remove: "remove"
+    };
 
-    if (!confirm(`Are you sure you want to ${actionText} this provider?`)) {
+    const actionText = actionMessages[action];
+
+    if (!actionText) {
+        alert("Invalid provider action.");
+        return;
+    }
+
+    let confirmMessage = "";
+
+    if (action === "remove") {
+        confirmMessage =
+            "Are you sure you want to REMOVE this provider? Their record and activity history will be preserved, but their provider access will be disabled.";
+    } else {
+        confirmMessage =
+            `Are you sure you want to ${actionText} this provider?`;
+    }
+
+    if (!confirm(confirmMessage)) {
         return;
     }
 
